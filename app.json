@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Expense Tracker",
-    "slug": "expense-tracker",
+    "name": "FinTrack",
+    "slug": "FinTrack",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -17,7 +17,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.yourname.expensetracker",
+      "package": "com.aceakki.fintrack",
       "versionCode": 1
     },
     "web": {
@@ -30,7 +30,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Unlock Expense Tracker with Face ID"
+          "faceIDPermission": "Unlock FinTrack with Face ID"
         }
       ],
       "expo-font"

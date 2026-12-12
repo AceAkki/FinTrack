@@ -1,4 +1,4 @@
-# Expense Tracker (Expo / React Native, Android)
+# FinTrack (Expo / React Native, Android)
 
 Your Excel tracker as an app: add entries, dashboard with charts, monthly summary with carry-forward balance,
 budgets, accounts (banks, cash, wallets, credit cards) and transfers, investments, split bills, recurring entries,
