@@ -207,7 +207,7 @@ export default function HomeScreen() {
             <Line label="Cash, bank, wallets" value={'₹' + fmt(nw.cashBank)} />
             <Line label="Credit cards" value={(nw.cards < 0 ? '−' : '') + '₹' + fmt(Math.abs(nw.cards))} color={nw.cards < 0 ? c.red : undefined} />
             <Line label="Investments" value={'₹' + fmt(nw.investments)} />
-            <Line label="Others owe me" value={'₹' + fmt(nw.owed)} color={c.amber} />
+            <Pressable onPress={() => nav.push({ name: 'owed' })}><Line label="Others owe me  ›" value={'₹' + fmt(nw.owed)} color={c.amber} /></Pressable>
             <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginVertical: 6 }} />
             <Line label="Total" value={'₹' + fmt(nw.total)} bold />
           </Card>

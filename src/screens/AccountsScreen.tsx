@@ -68,12 +68,12 @@ export default function AccountsScreen() {
         <Money value={nw.total} size={32} weight="800" color={c.heroText} style={{ letterSpacing: -0.6 }} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14, marginHorizontal: -4 }}>
           {[['Cash & bank', nw.cashBank], ['Cards', nw.cards], ['Investments', nw.investments], ['Owed to me', nw.owed]].map(([l, v]) => (
-            <View key={l as string} style={{ width: '50%', padding: 4 }}>
+            <Pressable key={l as string} disabled={l !== 'Owed to me'} onPress={() => nav.push({ name: 'owed' })} style={{ width: '50%', padding: 4 }}>
               <View style={{ backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 14, padding: 10 }}>
-                <T size={11.5} weight="600" color={c.heroSub}>{l as string}</T>
+                <T size={11.5} weight="600" color={c.heroSub}>{l === 'Owed to me' ? 'Owed to me  ›' : (l as string)}</T>
                 <Money value={v as number} size={15} weight="800" color={c.heroText} />
               </View>
-            </View>
+            </Pressable>
           ))}
         </View>
       </Gradient>

@@ -15,6 +15,7 @@ import HomeScreen from './src/screens/HomeScreen';
 import InvestmentsScreen from './src/screens/InvestmentsScreen';
 import LockScreen from './src/screens/LockScreen';
 import MoreScreen from './src/screens/MoreScreen';
+import OwedScreen from './src/screens/OwedScreen';
 import RecurringScreen from './src/screens/RecurringScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SummaryScreen from './src/screens/SummaryScreen';
@@ -38,6 +39,10 @@ function Root() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('home');
   const [stack, setStack] = useState<Route[]>([]);
+  // Tabs already opened stay mounted (hidden) so their month, filters, search and scroll position survive
+  // opening an entry or another screen and coming back.
+  const [visited, setVisited] = useState<Tab[]>(['home']);
+  useEffect(() => { setVisited((v) => (v.includes(tab) ? v : [...v, tab])); }, [tab]);
   const [locked, setLocked] = useState(true);
   const lockOn = s.meta.lock === '1';
   const lockRef = useRef(lockOn);
@@ -91,26 +96,32 @@ function Root() {
   if (!s.ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}><ActivityIndicator color={c.primary} /></View>;
 
   const top = stack[stack.length - 1];
-  let body: React.ReactNode;
-  if (top) {
-    switch (top.name) {
-      case 'add': body = <AddScreen key={'add' + (top.id ?? 'new') + stack.length} id={top.id} preset={top.preset} />; break;
-      case 'accounts': body = <AccountsScreen />; break;
-      case 'investments': body = <InvestmentsScreen />; break;
-      case 'categories': body = <CategoriesScreen />; break;
-      case 'recurring': body = <RecurringScreen />; break;
-      case 'data': body = <DataScreen />; break;
-      case 'settings': body = <SettingsScreen />; break;
+  const routeBody = (r: Route, depth: number): React.ReactNode => {
+    switch (r.name) {
+      case 'add': return <AddScreen key={'add' + (r.id ?? 'new') + depth} id={r.id} preset={r.preset} />;
+      case 'accounts': return <AccountsScreen />;
+      case 'owed': return <OwedScreen />;
+      case 'investments': return <InvestmentsScreen />;
+      case 'categories': return <CategoriesScreen />;
+      case 'recurring': return <RecurringScreen />;
+      case 'data': return <DataScreen />;
+      case 'settings': return <SettingsScreen />;
     }
-  } else {
-    body = tab === 'home' ? <HomeScreen /> : tab === 'tx' ? <TransactionsScreen /> : tab === 'summary' ? <SummaryScreen /> : tab === 'budget' ? <BudgetScreen /> : <MoreScreen />;
-  }
+  };
+  const tabBody = (k: Tab): React.ReactNode =>
+    k === 'home' ? <HomeScreen /> : k === 'tx' ? <TransactionsScreen /> : k === 'summary' ? <SummaryScreen /> : k === 'budget' ? <BudgetScreen /> : <MoreScreen />;
+  const ALL_TABS: Tab[] = ['home', 'tx', 'summary', 'budget', 'more'];
 
   return (
     <NavCtx.Provider value={{ push, pop, tab, setTab: (t) => { setStack([]); setTab(t); } }}>
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <StatusBar style={dark ? 'light' : 'dark'} />
-        <View style={{ flex: 1 }}>{body}</View>
+        {ALL_TABS.filter((k) => k === tab || visited.includes(k)).map((k) => (
+          <View key={k} style={{ flex: 1, display: !top && k === tab ? 'flex' : 'none' }}>{tabBody(k)}</View>
+        ))}
+        {stack.map((r, i) => (
+          <View key={i} style={{ flex: 1, display: i === stack.length - 1 ? 'flex' : 'none' }}>{routeBody(r, i)}</View>
+        ))}
         {!top && (
           <View style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + 10, height: 66, borderRadius: 26, backgroundColor: c.card, flexDirection: 'row', alignItems: 'center', borderWidth: dark ? 0.5 : 0, borderColor: c.border, ...shadow, ...(dark ? {} : { shadowOpacity: 0.12, elevation: 10 }) }}>
             {[TABS[0], TABS[1], null, TABS[2], TABS[3]].map((t, i) => {

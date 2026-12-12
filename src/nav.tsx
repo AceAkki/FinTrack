@@ -5,6 +5,7 @@ export type Tab = 'home' | 'tx' | 'summary' | 'budget' | 'more';
 export type Route =
   | { name: 'add'; id?: number; preset?: Partial<NewTx> }
   | { name: 'accounts' }
+  | { name: 'owed' }
   | { name: 'investments' }
   | { name: 'categories' }
   | { name: 'recurring' }

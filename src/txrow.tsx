@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { checkTx, myAmount } from './calc';
+import { checkTx, myAmount, owed } from './calc';
 import { fmtAmt, MONTHS, parseYmd, todayYmd, ymd } from './format';
 import { useStore } from './store';
 import type { Tx } from './types';
@@ -39,6 +39,7 @@ export function TxRow({ t, onPress, onLongPress, last, showDate }: { t: Tx; onPr
   const { c } = useTheme();
   const ty = s.tm.get(t.main);
   const issue = checkTx(t, s.mains, s.accounts);
+  const owedNow = owed(t, s.tm);
   const title = t.description || t.sub || label(t.main);
   const where = ty === 'Transfer' ? (t.account || 'Outside') + ' → ' + (t.toAccount || 'Outside') : t.account || s.defaultAccount;
   const meta = [showDate ? dayLabel(t.date) : '', label(t.main) + (t.sub && t.sub !== title ? ' · ' + t.sub : ''), where].filter(Boolean).join('  ·  ');
@@ -64,6 +65,7 @@ export function TxRow({ t, onPress, onLongPress, last, showDate }: { t: Tx; onPr
         <View style={{ alignItems: 'flex-end' }}>
           <Money value={t.amount} size={15.5} signed={ty === 'Income' ? 'in' : ty === 'Transfer' ? undefined : 'out'} color={ty === 'Transfer' ? c.sub : ty === 'Investment' ? c.purple : undefined} />
           {t.share > 0 && <Sub style={{ marginTop: 2 }}>yours ₹{fmtAmt(myAmount(t))}</Sub>}
+          {Math.abs(owedNow) >= 0.005 && <Sub style={{ marginTop: 2, color: c.amber, fontWeight: '700' }}>{owedNow > 0 ? 'owed ₹' : 'back ₹'}{fmtAmt(Math.abs(owedNow))}</Sub>}
         </View>
       }
     />
