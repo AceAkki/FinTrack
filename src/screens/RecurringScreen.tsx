@@ -5,7 +5,8 @@ import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
 import type { Recurring } from '../types';
-import { Btn, Card, confirm, Screen, Sub, T, useTheme } from '../ui';
+import { Btn, Card, CatBadge, confirm, Empty, Icon, Screen, Sub, T, useTheme } from '../ui';
+import { label } from '../catstyle';
 
 export default function RecurringScreen() {
   const s = useStore();
@@ -19,21 +20,29 @@ export default function RecurringScreen() {
   };
   return (
     <Screen title="Recurring entries" onBack={nav.pop}>
-      {s.recurring.length === 0 && <Sub>None yet. When adding an entry, tap "Save as recurring entry" (for salary, rent, SIP, subscriptions...).</Sub>}
+      {s.recurring.length === 0 && <Card><Empty icon="repeat" title="Nothing recurring yet" text={'When you add an entry, tap "Save as recurring" for salary, rent, SIPs or subscriptions. Then add it here each month in one tap.'} /></Card>}
       {s.recurring.map((r) => {
         const done = doneThisMonth(r);
         return (
-          <Card key={r.id}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <T bold style={{ flexShrink: 1 }}>{r.name}</T>
-              <T bold>{fmtAmt(r.amount)}</T>
+          <Card key={r.id} pad={16}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <CatBadge name={r.main} type={s.tm.get(r.main)} size={42} />
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <T weight="700" size={15} numberOfLines={1}>{r.name}</T>
+                <Sub numberOfLines={1}>{label(r.main)}{r.sub ? ' · ' + r.sub : ''} · day {r.day}{r.account ? ' · ' + r.account : ''}</Sub>
+              </View>
+              <T weight="800" size={16} num>₹{fmtAmt(r.amount)}</T>
             </View>
-            <Sub>{r.main}{r.sub ? ' › ' + r.sub : ''} · around day {r.day}{r.account ? ' · ' + r.account : ''}</Sub>
-            {done && <Sub style={{ color: c.green, marginTop: 4 }}>Already added this month</Sub>}
-            <View style={{ flexDirection: 'row', marginTop: 10 }}>
-              <Btn small title={done ? 'Add again today' : 'Add today'} kind={done ? 'ghost' : 'primary'} style={{ marginRight: 8 }} onPress={() => addNow(r)} />
-              <Btn small kind="ghost" title="Change amount" style={{ marginRight: 8 }} onPress={() => setEditAmount(r)} />
-              <Btn small kind="danger" title="Delete" onPress={() => confirm('Delete recurring entry?', r.name, () => s.removeRecurring(r.id))} />
+            {done && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10, alignSelf: 'flex-start', backgroundColor: c.green + '1F', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
+                <Icon name="check-circle" size={13} color={c.green} />
+                <T size={12} weight="700" color={c.green} style={{ marginLeft: 4 }}>Added this month</T>
+              </View>
+            )}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
+              <Btn small icon="plus" title={done ? 'Add again today' : 'Add today'} kind={done ? 'ghost' : 'primary'} style={{ marginRight: 8 }} onPress={() => addNow(r)} />
+              <Btn small kind="ghost" icon="pencil-outline" title="Amount" style={{ marginRight: 8 }} onPress={() => setEditAmount(r)} />
+              <Btn small kind="danger" icon="trash-can-outline" title="Delete" onPress={() => confirm('Delete recurring entry?', r.name, () => s.removeRecurring(r.id))} />
             </View>
           </Card>
         );

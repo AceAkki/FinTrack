@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { Btn, T, useTheme } from '../ui';
+import { Gradient, Icon, T, useTheme } from '../ui';
 
 /**
  * Asks for fingerprint / face / phone screen lock. If the phone has no way to authenticate any more
@@ -29,10 +29,16 @@ export default function LockScreen({ onUnlock, onUnavailable }: { onUnlock: () =
   }, [onUnlock, onUnavailable]);
   useEffect(() => { go(); }, [go]);
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 30 }}>
-      <T bold size={22} style={{ marginBottom: 6 }}>Expense Tracker</T>
-      <T color={c.sub} style={{ marginBottom: 24 }}>Locked</T>
-      <Btn title="Unlock" onPress={go} />
-    </View>
+    <Gradient colors={c.hero} glow={c.glow} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 }}>
+      <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', marginBottom: 22 }}>
+        <Icon name="fingerprint" size={46} color="#FFFFFF" />
+      </View>
+      <T weight="800" size={24} color="#FFFFFF" style={{ marginBottom: 6 }}>Expense Tracker</T>
+      <T color="rgba(255,255,255,0.78)" style={{ marginBottom: 30 }}>Locked · unlock to see your money</T>
+      <Pressable onPress={go} accessibilityRole="button" style={({ pressed }) => ({ backgroundColor: '#FFFFFF', paddingHorizontal: 34, paddingVertical: 14, borderRadius: 18, opacity: pressed ? 0.85 : 1, flexDirection: 'row', alignItems: 'center' })}>
+        <Icon name="lock-open-variant-outline" size={20} color="#3B3FC6" />
+        <T weight="800" size={16} color="#3B3FC6" style={{ marginLeft: 8 }}>Unlock</T>
+      </Pressable>
+    </Gradient>
   );
 }

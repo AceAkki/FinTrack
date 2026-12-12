@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 import { pickBase64, pickText, shareFile, XLSX_MIME } from '../files';
 import { todayYmd } from '../format';
 import { useNav } from '../nav';
@@ -7,7 +7,7 @@ import { useStore } from '../store';
 import { buildWorkbook, parseWorkbook } from '../xlsx';
 import type { ImportData } from '../types';
 import { backupToImport } from '../backup';
-import { Btn, Card, confirm, Screen, Sub, T, useTheme } from '../ui';
+import { Btn, Card, confirm, Screen, Sub, T, useTheme, Badge } from '../ui';
 
 export default function DataScreen() {
   const s = useStore();
@@ -61,21 +61,31 @@ export default function DataScreen() {
     <Screen title="Import / Export" onBack={nav.pop}>
       {busy && <ActivityIndicator color={c.primary} style={{ marginBottom: 10 }} />}
       <Card>
-        <T bold size={15}>Excel</T>
-        <Sub style={{ marginVertical: 6 }}>Import your tracker workbook (Transactions, Categories, Accounts, Investments and Budget sheets). Export gives an .xlsx in the same column order: paste columns A to J into the workbook's Transactions A to J, and Account / To Account into O and P.</Sub>
-        <Btn title="Import Excel file" onPress={importExcel} disabled={busy} />
-        <Btn title="Export to Excel" kind="ghost" onPress={exportExcel} disabled={busy} style={{ marginTop: 10 }} />
+        <Head icon="microsoft-excel" color="#2F9E44" title="Excel" />
+        <Sub style={{ marginBottom: 12 }}>Import your tracker workbook (Transactions, Categories, Accounts, Investments and Budget sheets). Export gives an .xlsx in the same column order: paste columns A to J into the workbook's Transactions A to J, and Account / To Account into O and P.</Sub>
+        <Btn title="Import Excel file" icon="file-import-outline" onPress={importExcel} disabled={busy} />
+        <Btn title="Export to Excel" icon="file-export-outline" kind="ghost" onPress={exportExcel} disabled={busy} style={{ marginTop: 10 }} />
       </Card>
       <Card>
-        <T bold size={15}>Backup</T>
-        <Sub style={{ marginVertical: 6 }}>A backup file holds everything including recurring entries and settings. Save it to Drive or send it to yourself now and then.</Sub>
-        <Btn title="Save a backup" onPress={backup} disabled={busy} />
-        <Btn title="Restore from backup" kind="ghost" onPress={restore} disabled={busy} style={{ marginTop: 10 }} />
+        <Head icon="cloud-upload-outline" color="#4B5BF6" title="Backup" />
+        <Sub style={{ marginBottom: 12 }}>A backup file holds everything including recurring entries and settings. Save it to Drive or send it to yourself now and then.</Sub>
+        <Btn title="Save a backup" icon="content-save-outline" onPress={backup} disabled={busy} />
+        <Btn title="Restore from backup" icon="backup-restore" kind="ghost" onPress={restore} disabled={busy} style={{ marginTop: 10 }} />
       </Card>
       <Card>
-        <T bold size={15}>Erase</T>
-        <Btn title="Erase all data" kind="danger" onPress={wipe} disabled={busy} style={{ marginTop: 8 }} />
+        <Head icon="alert-octagon-outline" color="#E03131" title="Erase" />
+        <Sub style={{ marginBottom: 12 }}>Deletes every entry, account, investment and budget on this phone.</Sub>
+        <Btn title="Erase all data" icon="trash-can-outline" kind="danger" onPress={wipe} disabled={busy} />
       </Card>
     </Screen>
+  );
+}
+
+function Head({ icon, color, title }: { icon: string; color: string; title: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+      <Badge icon={icon} color={color} size={38} />
+      <T weight="800" size={16} style={{ marginLeft: 12 }}>{title}</T>
+    </View>
   );
 }

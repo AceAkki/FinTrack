@@ -32,7 +32,8 @@
         {
           "faceIDPermission": "Unlock Expense Tracker with Face ID"
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

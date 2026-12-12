@@ -1,19 +1,60 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useId, useMemo, useState } from 'react';
 import {
-  Alert, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View,
+  Alert, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, type TextProps, TextInput as RNTextInput, useColorScheme, View,
   type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { catStyle, label as catLabel, type IconName } from './catstyle';
 import { fmt, MONTHS, parseYmd, prettyDate, ymd } from './format';
+import type { TxType } from './types';
 
-/* ------------------------------------------------------------------ theme */
-export interface Colors {
-  bg: string; card: string; text: string; sub: string; border: string; input: string;
-  primary: string; onPrimary: string; green: string; red: string; purple: string; amber: string;
+
+/* Inter is bundled with the app so text looks the same on every phone, whatever font the phone uses
+   (some phones use a monospace system font). Android picks a font file per weight, so map weight to family. */
+const FAMILY: Record<string, string> = {
+  '100': 'Inter_400Regular', '200': 'Inter_400Regular', '300': 'Inter_400Regular', '400': 'Inter_400Regular', normal: 'Inter_400Regular',
+  '500': 'Inter_500Medium', '600': 'Inter_600SemiBold', '700': 'Inter_700Bold', bold: 'Inter_700Bold', '800': 'Inter_800ExtraBold', '900': 'Inter_800ExtraBold',
+};
+function withFont(style: StyleProp<TextStyle>): StyleProp<TextStyle> {
+  const f = (StyleSheet.flatten(style) ?? {}) as TextStyle;
+  if (f.fontFamily) return style;
+  return [style, { fontFamily: FAMILY[String(f.fontWeight ?? '400')] ?? FAMILY['400'], fontWeight: 'normal' }];
 }
-const LIGHT: Colors = { bg: '#F4F7F8', card: '#FFFFFF', text: '#1B2B2E', sub: '#667781', border: '#E1E8EA', input: '#F0F4F5', primary: '#1F5C63', onPrimary: '#FFFFFF', green: '#2E7D32', red: '#B23B3B', purple: '#5B4B9A', amber: '#B7791F' };
-const DARK: Colors = { bg: '#0F1517', card: '#182224', text: '#E6EEEF', sub: '#9AA8AB', border: '#2A3A3D', input: '#202C2F', primary: '#5FB3BD', onPrimary: '#0F1517', green: '#6FCF73', red: '#E57373', purple: '#A99BEA', amber: '#E0B050' };
+export function Text(props: TextProps) {
+  return <RNText {...props} style={withFont(props.style)} />;
+}
+// React 19 passes ref as a normal prop, so it flows through {...props}.
+export function TextInput(props: React.ComponentProps<typeof RNTextInput>) {
+  return <RNTextInput {...props} style={withFont(props.style)} />;
+}
+
+/* ================================================================== theme
+ * Light = "bright & friendly": airy blue-grey canvas, white cards with soft shadows, a vivid indigo→violet hero,
+ *         solid colour category badges with white glyphs.
+ * Dark  = "dark premium": near-black canvas, hairline-bordered slate cards, a deep hero with an accent glow,
+ *         tinted badges with coloured glyphs.
+ */
+export interface Colors {
+  bg: string; card: string; raised: string; text: string; sub: string; faint: string; border: string; input: string;
+  primary: string; onPrimary: string; green: string; red: string; purple: string; amber: string;
+  hero: [string, string]; heroText: string; heroSub: string; glow: string; scrim: string;
+}
+const LIGHT: Colors = {
+  bg: '#F2F4FA', card: '#FFFFFF', raised: '#FFFFFF', text: '#121633', sub: '#646C8F', faint: '#A3A9C2', border: '#E3E7F2', input: '#EEF1F8',
+  primary: '#4B5BF6', onPrimary: '#FFFFFF', green: '#0FA97A', red: '#EE3D5F', purple: '#7C4DEB', amber: '#E8900C',
+  hero: ['#4B5BF6', '#8A4DF5'], heroText: '#FFFFFF', heroSub: 'rgba(255,255,255,0.78)', glow: '#B9A8FF', scrim: 'rgba(18,22,51,0.45)',
+};
+const DARK: Colors = {
+  bg: '#090B12', card: '#131725', raised: '#1A1F30', text: '#F3F5FC', sub: '#8C93AD', faint: '#555D78', border: '#242B40', input: '#1A1F30',
+  primary: '#8593FF', onPrimary: '#090B12', green: '#3DDC97', red: '#FF6B85', purple: '#B38CFF', amber: '#FFC145',
+  hero: ['#1C2142', '#0D101C'], heroText: '#F3F5FC', heroSub: '#9AA2C0', glow: '#6E7BFF', scrim: 'rgba(0,0,0,0.6)',
+};
+export const TYPE_COLOR = (c: Colors, t: TxType | '?' | undefined) =>
+  t === 'Income' ? c.green : t === 'Investment' ? c.purple : t === 'Transfer' ? c.amber : c.red;
 
 const ThemeCtx = createContext<{ c: Colors; dark: boolean }>({ c: LIGHT, dark: false });
 export function ThemeProvider({ mode, children }: { mode: string; children: React.ReactNode }) {
@@ -24,66 +65,194 @@ export function ThemeProvider({ mode, children }: { mode: string; children: Reac
 }
 export const useTheme = () => useContext(ThemeCtx);
 
-/* ------------------------------------------------------------------ basics */
-export function T({ children, style, size = 14, bold, color, numberOfLines }: { children?: React.ReactNode; style?: StyleProp<TextStyle>; size?: number; bold?: boolean; color?: string; numberOfLines?: number }) {
-  const { c } = useTheme();
-  return <Text numberOfLines={numberOfLines} style={[{ color: color ?? c.text, fontSize: size, fontWeight: bold ? '700' : '400' }, style]}>{children}</Text>;
+/** Soft elevation in light mode; dark mode relies on borders instead (shadows vanish on black). */
+export function useShadow(): ViewStyle {
+  const { dark } = useTheme();
+  return dark ? {} : { shadowColor: '#1B2559', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 2 };
 }
-export function Sub({ children, style }: { children?: React.ReactNode; style?: StyleProp<TextStyle> }) {
+
+/* ================================================================== type */
+const NUM: TextStyle = { fontVariant: ['tabular-nums'] };
+/** Browsers draw a focus ring on inputs; phones don't. Keeps the web preview faithful. */
+export const NO_OUTLINE = (Platform.OS === 'web' ? { outlineWidth: 0, outlineStyle: 'none' } : {}) as unknown as TextStyle;
+export function T({ children, style, size = 14, bold, weight, color, numberOfLines, num }: { children?: React.ReactNode; style?: StyleProp<TextStyle>; size?: number; bold?: boolean; weight?: TextStyle['fontWeight']; color?: string; numberOfLines?: number; num?: boolean }) {
   const { c } = useTheme();
-  return <Text style={[{ color: c.sub, fontSize: 12 }, style]}>{children}</Text>;
+  return <Text numberOfLines={numberOfLines} style={[{ color: color ?? c.text, fontSize: size, fontWeight: weight ?? (bold ? '700' : '400') }, num && NUM, style]}>{children}</Text>;
 }
-export function Card({ children, style }: { children?: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Sub({ children, style, numberOfLines }: { children?: React.ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
   const { c } = useTheme();
-  return <View style={[{ backgroundColor: c.card, borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }, style]}>{children}</View>;
+  return <Text numberOfLines={numberOfLines} style={[{ color: c.sub, fontSize: 12.5, lineHeight: 17 }, style]}>{children}</Text>;
 }
-export function Btn({ title, onPress, kind = 'primary', small, disabled, style }: { title: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; small?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+/** Small uppercase label above a group. */
+export function Overline({ children, style, color }: { children?: React.ReactNode; style?: StyleProp<TextStyle>; color?: string }) {
   const { c } = useTheme();
-  const bg = kind === 'primary' ? c.primary : kind === 'danger' ? c.red : 'transparent';
-  const fg = kind === 'ghost' ? c.primary : kind === 'primary' ? c.onPrimary : '#FFFFFF';
+  return <Text style={[{ color: color ?? c.sub, fontSize: 11.5, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' }, style]}>{children}</Text>;
+}
+export function SectionTitle({ title, action, onAction, style }: { title: string; action?: string; onAction?: () => void; style?: StyleProp<ViewStyle> }) {
+  const { c } = useTheme();
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [{ backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.8 : 1, paddingVertical: small ? 8 : 12, paddingHorizontal: small ? 12 : 16, borderRadius: 10, alignItems: 'center', borderWidth: kind === 'ghost' ? 1 : 0, borderColor: c.primary }, style]}>
-      <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}>{title}</Text>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', marginTop: 8, marginBottom: 10 }, style]}>
+      <T weight="800" size={17} style={{ flex: 1 }}>{title}</T>
+      {action && <Pressable onPress={onAction} hitSlop={10}><T weight="700" size={13} color={c.primary}>{action}</T></Pressable>}
+    </View>
+  );
+}
+/** Amount with Indian grouping; `signed` adds +/− and colours by direction. */
+export function Money({ value, size = 15, color, signed, dec, weight = '700', style }: { value: number; size?: number; color?: string; signed?: 'in' | 'out'; dec?: number; weight?: TextStyle['fontWeight']; style?: StyleProp<TextStyle> }) {
+  const { c } = useTheme();
+  const d = dec ?? (Math.abs(value - Math.round(value)) < 0.005 ? 0 : 2);
+  const sign = signed === 'in' ? '+' : signed === 'out' ? '−' : value < 0 ? '−' : '';
+  const col = color ?? (signed === 'in' ? c.green : signed === 'out' ? c.text : value < 0 ? c.red : c.text);
+  return <Text style={[{ color: col, fontSize: size, fontWeight: weight }, NUM, style]} numberOfLines={1}>{sign}₹{fmt(Math.abs(value), d)}</Text>;
+}
+
+/* ================================================================== icons */
+export function Icon({ name, size = 20, color }: { name: IconName; size?: number; color?: string }) {
+  const { c } = useTheme();
+  return <MaterialCommunityIcons name={name as React.ComponentProps<typeof MaterialCommunityIcons>['name']} size={size} color={color ?? c.text} />;
+}
+/** Round coloured badge. Light: solid colour, white glyph. Dark: tinted disc, coloured glyph. */
+export function Badge({ icon, color, size = 42, style }: { icon: IconName; color: string; size?: number; style?: StyleProp<ViewStyle> }) {
+  const { dark } = useTheme();
+  return (
+    <View style={[{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? color + '29' : color }, style]}>
+      <Icon name={icon} size={size * 0.5} color={dark ? color : '#FFFFFF'} />
+    </View>
+  );
+}
+export function CatBadge({ name, type, size = 42 }: { name: string; type?: TxType | '?'; size?: number }) {
+  const s = catStyle(name, type);
+  return <Badge icon={s.icon} color={s.color} size={size} />;
+}
+export const label = catLabel;
+
+/* ================================================================== surfaces */
+let gid = 0;
+/** Linear gradient fill behind children (react-native-svg, so no extra native module). */
+export function Gradient({ colors, style, children, angle = 'diag', glow }: { colors: [string, string]; style?: StyleProp<ViewStyle>; children?: React.ReactNode; angle?: 'diag' | 'down'; glow?: string }) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, '') || 'g' + gid++;
+  // Android's SVG renderer resolves "100%" against a stale size, so draw at the measured pixel size.
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  const flat = StyleSheet.flatten(style) ?? {};
+  return (
+    <View style={[{ overflow: 'hidden', backgroundColor: colors[0] }, style]}
+      onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (!box || Math.abs(box.w - w) > 0.5 || Math.abs(box.h - h) > 0.5) setBox({ w, h }); }}>
+      {box && box.w > 0 && box.h > 0 && (
+        <Svg style={{ position: 'absolute', left: 0, top: 0 }} width={box.w} height={box.h} pointerEvents="none">
+          <Defs>
+            <LinearGradient id={'l' + id} x1="0" y1="0" x2={angle === 'diag' ? box.w : 0} y2={box.h} gradientUnits="userSpaceOnUse">
+              <Stop offset="0" stopColor={colors[0]} />
+              <Stop offset="1" stopColor={colors[1]} />
+            </LinearGradient>
+            {glow && (
+              <RadialGradient id={'r' + id} cx={box.w * 0.85} cy={box.h * 0.1} r={Math.max(box.w, box.h) * 0.65} gradientUnits="userSpaceOnUse">
+                <Stop offset="0" stopColor={glow} stopOpacity="0.45" />
+                <Stop offset="1" stopColor={glow} stopOpacity="0" />
+              </RadialGradient>
+            )}
+          </Defs>
+          <Rect x={0} y={0} width={box.w} height={box.h} rx={typeof flat.borderRadius === 'number' ? flat.borderRadius : 0} fill={`url(#l${id})`} />
+          {glow && <Rect x={0} y={0} width={box.w} height={box.h} rx={typeof flat.borderRadius === 'number' ? flat.borderRadius : 0} fill={`url(#r${id})`} />}
+        </Svg>
+      )}
+      {children}
+    </View>
+  );
+}
+export function Card({ children, style, onPress, pad = 16 }: { children?: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; pad?: number }) {
+  const { c, dark } = useTheme();
+  const sh = useShadow();
+  const base: ViewStyle = { backgroundColor: c.card, borderRadius: 22, padding: pad, marginBottom: 14, borderWidth: dark ? StyleSheet.hairlineWidth : 0, borderColor: c.border, ...sh };
+  if (!onPress) return <View style={[base, style]}>{children}</View>;
+  return <Pressable onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] }, style]}>{children}</Pressable>;
+}
+/** Tappable list row: badge, title, subtitle, right side. */
+export function Row({ left, title, sub, right, onPress, onLongPress, last, style }: { left?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; onPress?: () => void; onLongPress?: () => void; last?: boolean; style?: StyleProp<ViewStyle> }) {
+  const { c } = useTheme();
+  return (
+    <Pressable onPress={onPress} onLongPress={onLongPress} disabled={!onPress && !onLongPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, backgroundColor: pressed ? c.input : 'transparent', borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: c.border }, style]}>
+      {left && <View style={{ marginRight: 12 }}>{left}</View>}
+      <View style={{ flex: 1, paddingRight: 8 }}>
+        {typeof title === 'string' ? <T weight="600" size={15} numberOfLines={1}>{title}</T> : title}
+        {sub != null && (typeof sub === 'string' ? <Sub numberOfLines={1} style={{ marginTop: 2 }}>{sub}</Sub> : sub)}
+      </View>
+      {right}
     </Pressable>
   );
 }
-export function Chip({ label, active, onPress, color }: { label: string; active?: boolean; onPress: () => void; color?: string }) {
+
+/* ================================================================== controls */
+export function Btn({ title, onPress, kind = 'primary', small, disabled, style, icon }: { title: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; small?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>; icon?: IconName }) {
+  const { c } = useTheme();
+  const bg = kind === 'primary' ? c.primary : kind === 'danger' ? c.red + '1A' : c.primary + '17';
+  const fg = kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.red : c.primary;
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" style={({ pressed }) => [{ backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.82 : 1, minHeight: small ? 36 : 52, paddingHorizontal: small ? 14 : 18, borderRadius: small ? 12 : 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }, style]}>
+      {icon && <View style={{ marginRight: 6 }}><Icon name={icon} size={small ? 16 : 19} color={fg} /></View>}
+      <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15.5 }}>{title}</Text>
+    </Pressable>
+  );
+}
+/** Round icon button (header actions, back). */
+export function IconBtn({ icon, onPress, color, bg, size = 40, label: a11y }: { icon: IconName; onPress: () => void; color?: string; bg?: string; size?: number; label?: string }) {
+  const { c } = useTheme();
+  return (
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={a11y ?? icon} style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: bg ?? c.card, opacity: pressed ? 0.7 : 1 })}>
+      <Icon name={icon} size={size * 0.52} color={color ?? c.text} />
+    </Pressable>
+  );
+}
+export function Chip({ label: text, active, onPress, color, icon }: { label: string; active?: boolean; onPress: () => void; color?: string; icon?: IconName }) {
   const { c } = useTheme();
   const col = color ?? c.primary;
   return (
-    <Pressable onPress={onPress} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, marginRight: 8, marginBottom: 6, backgroundColor: active ? col : c.input, borderWidth: 1, borderColor: active ? col : c.border }}>
-      <Text style={{ color: active ? c.onPrimary : c.text, fontSize: 13, fontWeight: active ? '700' : '400' }}>{label}</Text>
+    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingHorizontal: 13, borderRadius: 20, marginRight: 8, marginBottom: 8, backgroundColor: active ? col : c.card, borderWidth: StyleSheet.hairlineWidth, borderColor: active ? col : c.border }}>
+      {icon && <View style={{ marginRight: 5 }}><Icon name={icon} size={14} color={active ? '#FFFFFF' : c.sub} /></View>}
+      <Text style={{ color: active ? '#FFFFFF' : c.text, fontSize: 13, fontWeight: active ? '700' : '500' }}>{text}</Text>
     </Pressable>
   );
 }
-export function Seg<V extends string>({ options, value, onChange, colors }: { options: V[]; value: V; onChange: (v: V) => void; colors?: Partial<Record<V, string>> }) {
-  const { c } = useTheme();
+export function Seg<V extends string>({ options, value, onChange, colors, labels }: { options: V[]; value: V; onChange: (v: V) => void; colors?: Partial<Record<V, string>>; labels?: Partial<Record<V, string>> }) {
+  const { c, dark } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: c.input, borderRadius: 10, padding: 3 }}>
-      {options.map((o) => (
-        <Pressable key={o} onPress={() => onChange(o)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', backgroundColor: value === o ? colors?.[o] ?? c.primary : 'transparent' }}>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: value === o ? '#FFFFFF' : c.sub }}>{o}</Text>
-        </Pressable>
-      ))}
+    <View style={{ flexDirection: 'row', backgroundColor: dark ? c.card : c.input, borderRadius: 14, padding: 4, borderWidth: dark ? StyleSheet.hairlineWidth : 0, borderColor: c.border }}>
+      {options.map((o) => {
+        const on = value === o;
+        const col = colors?.[o];
+        return (
+          <Pressable key={o} onPress={() => onChange(o)} style={{ flex: 1, paddingVertical: 9, borderRadius: 11, alignItems: 'center', backgroundColor: on ? (col ?? (dark ? c.raised : c.card)) : 'transparent' }}>
+            <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: on ? (col ? '#FFFFFF' : c.text) : c.sub }}>{labels?.[o] ?? o}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
+}
+
+const inputBox = (c: Colors, dark: boolean): ViewStyle => ({ backgroundColor: dark ? c.card : c.input, borderRadius: 14, minHeight: 50, paddingHorizontal: 14, borderWidth: dark ? StyleSheet.hairlineWidth : 0, borderColor: c.border });
+function FieldLabel({ children }: { children: React.ReactNode }) {
+  const { c } = useTheme();
+  return <Text style={{ color: c.sub, fontSize: 12.5, fontWeight: '600', marginBottom: 6, marginLeft: 2 }}>{children}</Text>;
 }
 /**
  * Text field. `signed` adds a ± button that flips the sign: number keyboards on many phones have no
  * minus key, and some amounts (a credit card you owe on) must be negative.
  */
-export function Field({ label, value, onChangeText, keyboardType, placeholder, multiline, editable = true, signed }: { label: string; value: string; onChangeText: (s: string) => void; keyboardType?: 'default' | 'numeric' | 'decimal-pad'; placeholder?: string; multiline?: boolean; editable?: boolean; signed?: boolean }) {
-  const { c } = useTheme();
+export function Field({ label: lab, value, onChangeText, keyboardType, placeholder, multiline, editable = true, signed, icon }: { label: string; value: string; onChangeText: (s: string) => void; keyboardType?: 'default' | 'numeric' | 'decimal-pad'; placeholder?: string; multiline?: boolean; editable?: boolean; signed?: boolean; icon?: IconName }) {
+  const { c, dark } = useTheme();
   const flip = () => { const v = value.trim(); onChangeText(v.startsWith('-') ? v.slice(1) : '-' + v); };
   return (
-    <View style={{ marginBottom: 12 }}>
-      <Sub style={{ marginBottom: 4 }}>{label}</Sub>
+    <View style={{ marginBottom: 14 }}>
+      <FieldLabel>{lab}</FieldLabel>
       <View style={{ flexDirection: 'row' }}>
-        <TextInput value={value} onChangeText={onChangeText} keyboardType={keyboardType} placeholder={placeholder} placeholderTextColor={c.sub} multiline={multiline} editable={editable}
-          style={{ flex: 1, backgroundColor: c.input, color: c.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: multiline ? 10 : 9, fontSize: 15, minHeight: multiline ? 70 : undefined, textAlignVertical: multiline ? 'top' : 'center', borderWidth: 1, borderColor: c.border }} />
+        <View style={[inputBox(c, dark), { flex: 1, flexDirection: 'row', alignItems: multiline ? 'flex-start' : 'center' }]}>
+          {icon && <View style={{ marginRight: 10, marginTop: multiline ? 14 : 0 }}><Icon name={icon} size={18} color={c.faint} /></View>}
+          <TextInput value={value} onChangeText={onChangeText} keyboardType={keyboardType} placeholder={placeholder} placeholderTextColor={c.faint} multiline={multiline} editable={editable}
+            style={[NO_OUTLINE, { flex: 1, color: c.text, fontSize: 15.5, paddingVertical: multiline ? 12 : 10, minHeight: multiline ? 80 : undefined, textAlignVertical: multiline ? 'top' : 'center' }]} />
+        </View>
         {signed && editable && (
-          <Pressable onPress={flip} hitSlop={6} accessibilityLabel="Make negative or positive" style={{ marginLeft: 8, width: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.input, borderWidth: 1, borderColor: c.border }}>
-            <Text style={{ color: c.primary, fontSize: 18, fontWeight: '700' }}>±</Text>
+          <Pressable onPress={flip} hitSlop={6} accessibilityLabel="Make negative or positive" style={[inputBox(c, dark), { marginLeft: 8, width: 52, paddingHorizontal: 0, alignItems: 'center', justifyContent: 'center' }]}>
+            <Text style={{ color: c.primary, fontSize: 19, fontWeight: '800' }}>±</Text>
           </Pressable>
         )}
       </View>
@@ -91,49 +260,72 @@ export function Field({ label, value, onChangeText, keyboardType, placeholder, m
   );
 }
 
-/* ------------------------------------------------------------------ select / date */
-export function Select({ label, value, options, onChange, placeholder = 'Select', allowClear, disabled }: { label: string; value: string; options: string[]; onChange: (v: string) => void; placeholder?: string; allowClear?: boolean; disabled?: boolean }) {
+/** Bottom sheet with a grab handle. */
+export function Sheet({ visible, title, onClose, children, full }: { visible: boolean; title?: string; onClose: () => void; children?: React.ReactNode; full?: boolean }) {
   const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: c.scrim }} onPress={onClose} accessibilityLabel="Close" />
+      <View style={{ backgroundColor: c.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: full ? '92%' : '80%', paddingBottom: insets.bottom + 10 }}>
+        <View style={{ alignItems: 'center', paddingTop: 10 }}><View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: c.border }} /></View>
+        {title != null && (
+          <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, flexDirection: 'row', alignItems: 'center' }}>
+            <T weight="800" size={18} style={{ flex: 1 }}>{title}</T>
+            <IconBtn icon="close" onPress={onClose} size={34} bg={c.input} label="Close" />
+          </View>
+        )}
+        {children}
+      </View>
+    </Modal>
+  );
+}
+
+export function Select({ label: lab, value, options, onChange, placeholder = 'Select', allowClear, disabled, iconFor, display }: { label: string; value: string; options: string[]; onChange: (v: string) => void; placeholder?: string; allowClear?: boolean; disabled?: boolean; iconFor?: (v: string) => React.ReactNode; display?: (v: string) => string }) {
+  const { c, dark } = useTheme();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const list = useMemo(() => options.filter((o) => o.toLowerCase().includes(q.toLowerCase())), [options, q]);
+  const show = display ?? ((v: string) => v);
+  const list = useMemo(() => options.filter((o) => show(o).toLowerCase().includes(q.toLowerCase())), [options, q]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <View style={{ marginBottom: 12 }}>
-      <Sub style={{ marginBottom: 4 }}>{label}</Sub>
-      <Pressable disabled={disabled} onPress={() => { setQ(''); setOpen(true); }} style={{ backgroundColor: c.input, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, borderWidth: 1, borderColor: c.border, opacity: disabled ? 0.5 : 1, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ color: value ? c.text : c.sub, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>{value || placeholder}</Text>
-        <Text style={{ color: c.sub }}>▾</Text>
+    <View style={{ marginBottom: 14 }}>
+      <FieldLabel>{lab}</FieldLabel>
+      <Pressable disabled={disabled} onPress={() => { setQ(''); setOpen(true); }} style={[inputBox(c, dark), { opacity: disabled ? 0.5 : 1, flexDirection: 'row', alignItems: 'center' }]}>
+        {value !== '' && iconFor && <View style={{ marginRight: 10 }}>{iconFor(value)}</View>}
+        <Text style={{ color: value ? c.text : c.faint, fontSize: 15.5, flex: 1 }} numberOfLines={1}>{value ? show(value) : placeholder}</Text>
+        <Icon name="chevron-down" size={20} color={c.faint} />
       </Pressable>
-      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: '#00000066', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: c.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, maxHeight: '75%', paddingBottom: 12 }}>
-            <View style={{ padding: 14, flexDirection: 'row', alignItems: 'center' }}>
-              <T bold size={16} style={{ flex: 1 }}>{label}</T>
-              <Pressable onPress={() => setOpen(false)}><Text style={{ color: c.primary, fontWeight: '700' }}>Close</Text></Pressable>
-            </View>
-            {options.length > 8 && (
-              <TextInput value={q} onChangeText={setQ} placeholder="Search" placeholderTextColor={c.sub} style={{ marginHorizontal: 14, marginBottom: 8, backgroundColor: c.input, color: c.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }} />
-            )}
-            <FlatList
-              data={allowClear ? ['', ...list] : list}
-              keyExtractor={(o, i) => o + i}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => (
-                <Pressable onPress={() => { onChange(item); setOpen(false); }} style={{ paddingVertical: 13, paddingHorizontal: 18, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: item === value ? c.input : 'transparent' }}>
-                  <Text style={{ color: item ? c.text : c.sub, fontSize: 15 }}>{item || '(none)'}</Text>
-                </Pressable>
-              )}
-              ListEmptyComponent={<Sub style={{ padding: 18 }}>Nothing found</Sub>}
-            />
+      <Sheet visible={open} title={lab} onClose={() => setOpen(false)}>
+        {options.length > 8 && (
+          <View style={[inputBox(c, dark), { marginHorizontal: 16, marginBottom: 8, flexDirection: 'row', alignItems: 'center', minHeight: 44 }]}>
+            <Icon name="magnify" size={18} color={c.faint} />
+            <TextInput value={q} onChangeText={setQ} placeholder="Search" placeholderTextColor={c.faint} style={[NO_OUTLINE, { flex: 1, color: c.text, marginLeft: 8, paddingVertical: 8 }]} />
           </View>
-        </View>
-      </Modal>
+        )}
+        <FlatList
+          data={allowClear ? ['', ...list] : list}
+          keyExtractor={(o, i) => o + i}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: 12 }}
+          renderItem={({ item }) => {
+            const on = item === value;
+            return (
+              <Pressable onPress={() => { onChange(item); setOpen(false); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 10, borderRadius: 14, backgroundColor: on ? c.primary + '17' : pressed ? c.input : 'transparent' })}>
+                {item !== '' && iconFor && <View style={{ marginRight: 12 }}>{iconFor(item)}</View>}
+                <Text style={{ color: item ? c.text : c.sub, fontSize: 15.5, flex: 1, fontWeight: on ? '700' : '400' }}>{item ? show(item) : 'None'}</Text>
+                {on && <Icon name="check" size={20} color={c.primary} />}
+              </Pressable>
+            );
+          }}
+          ListEmptyComponent={<Sub style={{ padding: 18 }}>Nothing found</Sub>}
+        />
+      </Sheet>
     </View>
   );
 }
 
-export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  const { c } = useTheme();
+export function DateField({ label: lab, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const { c, dark } = useTheme();
   const [showIos, setShowIos] = useState(false);
   const current = value ? parseYmd(value) : new Date();
   const open = () => {
@@ -141,10 +333,11 @@ export function DateField({ label, value, onChange }: { label: string; value: st
     else setShowIos(true);
   };
   return (
-    <View style={{ marginBottom: 12 }}>
-      <Sub style={{ marginBottom: 4 }}>{label}</Sub>
-      <Pressable onPress={open} style={{ backgroundColor: c.input, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, borderWidth: 1, borderColor: c.border }}>
-        <Text style={{ color: value ? c.text : c.sub, fontSize: 15 }}>{value ? prettyDate(value) : 'Pick a date'}</Text>
+    <View style={{ marginBottom: 14 }}>
+      <FieldLabel>{lab}</FieldLabel>
+      <Pressable onPress={open} style={[inputBox(c, dark), { flexDirection: 'row', alignItems: 'center' }]}>
+        <Icon name="calendar-blank" size={18} color={c.faint} />
+        <Text style={{ color: value ? c.text : c.faint, fontSize: 15.5, marginLeft: 10 }}>{value ? prettyDate(value) : 'Pick a date'}</Text>
       </Pressable>
       {showIos && Platform.OS !== 'android' && (
         <DateTimePicker value={current} mode="date" display="inline" onChange={(_e, d) => { setShowIos(false); if (d) onChange(ymd(d)); }} />
@@ -153,26 +346,44 @@ export function DateField({ label, value, onChange }: { label: string; value: st
   );
 }
 
-/* ------------------------------------------------------------------ layout */
-export function Screen({ title, onBack, right, children, scroll = true }: { title: string; onBack?: () => void; right?: React.ReactNode; children?: React.ReactNode; scroll?: boolean }) {
-  const { c } = useTheme();
+/* ================================================================== layout */
+/** Standard screen: large title on the canvas (no coloured bar), round back button, optional actions. */
+export function Screen({ title, onBack, right, children, scroll = true, subtitle }: { title: string; onBack?: () => void; right?: React.ReactNode; children?: React.ReactNode; scroll?: boolean; subtitle?: string }) {
+  const { c, dark } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: insets.top + 10, paddingBottom: 10, backgroundColor: c.primary }}>
-        {onBack && <Pressable onPress={onBack} hitSlop={12} style={{ marginRight: 12 }}><Text style={{ color: c.onPrimary, fontSize: 22 }}>‹</Text></Pressable>}
-        <Text style={{ color: c.onPrimary, fontSize: 19, fontWeight: '700', flex: 1 }}>{title}</Text>
+      <StatusBar style={dark ? 'light' : 'dark'} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: insets.top + 12, paddingBottom: 12 }}>
+        {onBack && <View style={{ marginRight: 12 }}><IconBtn icon="arrow-left" onPress={onBack} label="Back" /></View>}
+        <View style={{ flex: 1 }}>
+          <T weight="800" size={onBack ? 22 : 28} numberOfLines={1} style={{ letterSpacing: -0.4 }}>{title}</T>
+          {subtitle && <Sub>{subtitle}</Sub>}
+        </View>
         {right}
       </View>
-      {scroll ? <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 90 + insets.bottom }} keyboardShouldPersistTaps="handled">{children}</ScrollView> : <View style={{ flex: 1 }}>{children}</View>}
+      {scroll ? <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 110 + insets.bottom }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView> : <View style={{ flex: 1 }}>{children}</View>}
     </View>
   );
 }
-export function Line({ label, value, color, bold }: { label: string; value: string; color?: string; bold?: boolean }) {
+export function Line({ label: lab, value, color, bold }: { label: string; value: string; color?: string; bold?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
-      <T style={{ flexShrink: 1, paddingRight: 8 }} bold={bold}>{label}</T>
-      <T bold color={color}>{value}</T>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5 }}>
+      <T style={{ flexShrink: 1, paddingRight: 8 }} weight={bold ? '700' : '400'} size={14.5}>{lab}</T>
+      <T weight={bold ? '800' : '600'} color={color} num size={14.5}>{value}</T>
+    </View>
+  );
+}
+export function Empty({ icon, title, text, action, onAction }: { icon: IconName; title: string; text?: string; action?: string; onAction?: () => void }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: 34, paddingHorizontal: 20 }}>
+      <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: c.primary + '17', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
+        <Icon name={icon} size={34} color={c.primary} />
+      </View>
+      <T weight="800" size={16} style={{ textAlign: 'center' }}>{title}</T>
+      {text && <Sub style={{ textAlign: 'center', marginTop: 6, maxWidth: 280 }}>{text}</Sub>}
+      {action && onAction && <Btn small title={action} onPress={onAction} style={{ marginTop: 16 }} />}
     </View>
   );
 }
@@ -180,82 +391,158 @@ export function confirm(title: string, message: string, onYes: () => void, yesLa
   Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: yesLabel, style: 'destructive', onPress: onYes }]);
 }
 
-/* ------------------------------------------------------------------ pickers */
-export function MonthBar({ year, month, onYear, onMonth, years }: { year: number; month?: number; onYear: (y: number) => void; onMonth?: (m: number) => void; years: number[] }) {
+/* ================================================================== period picker */
+/**
+ * "‹  December 2026  ›" pill. With a month it steps month by month (across years); tapping the label opens a
+ * sheet to jump to any month/year. Without a month it steps through `years`.
+ */
+export function MonthBar({ year, month, onYear, onMonth, years, onHero }: { year: number; month?: number; onYear: (y: number) => void; onMonth?: (m: number) => void; years: number[]; onHero?: boolean }) {
   const { c } = useTheme();
-  const i = years.indexOf(year);
+  const [pick, setPick] = useState(false);
+  const monthly = onMonth != null && month != null;
+  const yi = years.indexOf(year);
+  const minY = Math.min(...years, year), maxY = Math.max(...years, year);
+  const canPrev = monthly ? !(year <= minY && month === 0) : yi > 0;
+  const canNext = monthly ? !(year >= maxY && month === 11) : yi >= 0 && yi < years.length - 1;
+  const step = (d: number) => {
+    if (!monthly) { onYear(years[yi + d]); return; }
+    let m = month + d, y = year;
+    if (m < 0) { m = 11; y--; } else if (m > 11) { m = 0; y++; }
+    if (y !== year) onYear(y);
+    onMonth(m);
+  };
+  const fg = onHero ? c.heroText : c.text;
+  const dim = onHero ? 'rgba(255,255,255,0.3)' : c.border;
+  const bg = onHero ? 'rgba(255,255,255,0.16)' : c.card;
   return (
-    <View style={{ marginBottom: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-        <Pressable disabled={i <= 0} onPress={() => onYear(years[i - 1])} hitSlop={10}><Text style={{ color: i <= 0 ? c.border : c.primary, fontSize: 26, paddingHorizontal: 10 }}>‹</Text></Pressable>
-        <T bold size={17} style={{ minWidth: 60, textAlign: 'center' }}>{year}</T>
-        <Pressable disabled={i >= years.length - 1} onPress={() => onYear(years[i + 1])} hitSlop={10}><Text style={{ color: i >= years.length - 1 ? c.border : c.primary, fontSize: 26, paddingHorizontal: 10 }}>›</Text></Pressable>
-      </View>
-      {onMonth && month != null && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {MONTHS.map((m, k) => <Chip key={m} label={m} active={k === month} onPress={() => onMonth(k)} />)}
+    <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: onHero ? 'flex-start' : 'stretch', backgroundColor: bg, borderRadius: 16, padding: 4, marginBottom: onHero ? 0 : 14, borderWidth: onHero ? 0 : StyleSheet.hairlineWidth, borderColor: c.border }}>
+      <Pressable disabled={!canPrev} onPress={() => step(-1)} hitSlop={8} accessibilityLabel="Previous" style={{ padding: 6 }}><Icon name="chevron-left" size={22} color={canPrev ? fg : dim} /></Pressable>
+      <Pressable onPress={() => setPick(true)} style={{ flex: onHero ? undefined : 1, alignItems: 'center', paddingHorizontal: 10 }} accessibilityLabel="Choose period">
+        <T weight="700" size={15} color={fg}>{monthly ? MONTHS_LONG[month] + ' ' + year : String(year)}</T>
+      </Pressable>
+      <Pressable disabled={!canNext} onPress={() => step(1)} hitSlop={8} accessibilityLabel="Next" style={{ padding: 6 }}><Icon name="chevron-right" size={22} color={canNext ? fg : dim} /></Pressable>
+      <Sheet visible={pick} title={monthly ? 'Choose month' : 'Choose year'} onClose={() => setPick(false)}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 6 }}>
+          {Array.from({ length: maxY - minY + 1 }, (_, i) => minY + i).map((y) => <Chip key={y} label={String(y)} active={y === year} onPress={() => { onYear(y); if (!monthly) setPick(false); }} />)}
         </ScrollView>
-      )}
+        {monthly && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, paddingBottom: 12 }}>
+            {MONTHS.map((m, k) => (
+              <Pressable key={m} onPress={() => { onMonth(k); setPick(false); }} style={{ width: '25%', padding: 4 }}>
+                <View style={{ paddingVertical: 14, borderRadius: 14, alignItems: 'center', backgroundColor: k === month ? c.primary : c.input }}>
+                  <T weight="700" color={k === month ? c.onPrimary : c.text}>{m}</T>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </Sheet>
+    </View>
+  );
+}
+export const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/* ================================================================== charts */
+export interface Slice { name: string; value: number; color: string }
+/** Donut with a centre label. Slices under 1.5% are still drawn so small categories stay visible. */
+export function Donut({ slices, size = 168, thickness = 22, center }: { slices: Slice[]; size?: number; thickness?: number; center?: React.ReactNode }) {
+  const { c } = useTheme();
+  const r = (size - thickness) / 2;
+  const circ = 2 * Math.PI * r;
+  const total = slices.reduce((a, s) => a + Math.max(0, s.value), 0);
+  const gap = slices.length > 1 ? 3 : 0;
+  let acc = 0;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.input} strokeWidth={thickness} fill="none" />
+        {total > 0 && slices.map((s) => {
+          const len = (Math.max(0, s.value) / total) * circ;
+          const dash = Math.max(1.5, len - gap);
+          const el = <Circle key={s.name} cx={size / 2} cy={size / 2} r={r} stroke={s.color} strokeWidth={thickness} fill="none" strokeLinecap="butt"
+            strokeDasharray={`${dash} ${circ - dash}`} strokeDashoffset={-acc} transform={`rotate(-90 ${size / 2} ${size / 2})`} />;
+          acc += len;
+          return el;
+        })}
+      </Svg>
+      {center}
     </View>
   );
 }
 
-/* ------------------------------------------------------------------ charts (plain Views, no extra libraries) */
 export interface Series { name: string; color: string; values: number[] }
 export function BarChart({ labels, series, height = 150, highlight }: { labels: string[]; series: Series[]; height?: number; highlight?: number }) {
   const { c } = useTheme();
+  const [w, setW] = useState(0);
   const max = Math.max(1, ...series.flatMap((s) => s.values.map((v) => Math.max(0, v))));
-  const BW = series.length > 2 ? 7 : 10;
+  const n = Math.max(1, series.length);
+  // fit every column into the card; bars thin out as months are added
+  const colW = w > 0 ? w / Math.max(1, labels.length) : 0;
+  const BW = colW > 0 ? Math.max(3, Math.min(n > 2 ? 8 : n === 2 ? 10 : 16, (colW - 6) / n - 2)) : 6;
   return (
     <View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: height + 34, paddingTop: 6 }}>
-          {labels.map((l, i) => (
-            <View key={l + i} style={{ width: BW * series.length + 22, alignItems: 'center', backgroundColor: highlight === i ? c.input : 'transparent', borderRadius: 6 }}>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'flex-end', height: height + 30, paddingTop: 6 }}>
+        {w > 0 && labels.map((l, i) => {
+          const on = highlight === i;
+          return (
+            <View key={l + i} style={{ width: colW, alignItems: 'center', backgroundColor: on ? c.primary + '14' : 'transparent', borderRadius: 10, paddingTop: 6 }}>
               <View style={{ height, flexDirection: 'row', alignItems: 'flex-end' }}>
-                {series.map((s) => <View key={s.name} style={{ width: BW, marginHorizontal: 1, height: Math.max(1, (Math.max(0, s.values[i] ?? 0) / max) * height), backgroundColor: s.color, borderTopLeftRadius: 3, borderTopRightRadius: 3 }} />)}
+                {series.map((s) => <View key={s.name} style={{ width: BW, marginHorizontal: 1, height: Math.max(3, (Math.max(0, s.values[i] ?? 0) / max) * height), backgroundColor: s.color, opacity: highlight == null || on ? 1 : 0.55, borderRadius: BW / 2 }} />)}
               </View>
-              <Text style={{ color: c.sub, fontSize: 10, marginTop: 4 }}>{l}</Text>
+              <Text numberOfLines={1} style={{ color: on ? c.text : c.sub, fontSize: labels.length > 8 ? 9.5 : 10.5, marginTop: 5, marginBottom: 4, fontWeight: on ? '700' : '400' }}>{l}</Text>
             </View>
-          ))}
-        </View>
-      </ScrollView>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
-        {series.map((s) => (
-          <View key={s.name} style={{ flexDirection: 'row', alignItems: 'center', marginRight: 14 }}>
-            <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: s.color, marginRight: 5 }} />
-            <Sub>{s.name}</Sub>
-          </View>
-        ))}
+          );
+        })}
       </View>
+      {series.length > 1 && <Legend items={series.map((s) => ({ name: s.name, color: s.color }))} />}
     </View>
   );
 }
-export function HBars({ items, color, total, onPress }: { items: { name: string; value: number }[]; color: string; total?: number; onPress?: (name: string) => void }) {
+export function Legend({ items }: { items: { name: string; color: string }[] }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
+      {items.map((s) => (
+        <View key={s.name} style={{ flexDirection: 'row', alignItems: 'center', marginRight: 14, marginBottom: 4 }}>
+          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: s.color, marginRight: 6 }} />
+          <Sub>{s.name}</Sub>
+        </View>
+      ))}
+    </View>
+  );
+}
+/** Ranked bars with a category badge per row. */
+export function HBars({ items, color, total, onPress, iconType }: { items: { name: string; value: number }[]; color?: string; total?: number; onPress?: (name: string) => void; iconType?: TxType }) {
   const { c } = useTheme();
   const max = Math.max(1, ...items.map((i) => i.value));
   if (!items.length) return <Sub>No data for this period.</Sub>;
   return (
     <View>
-      {items.map((i) => (
-        <Pressable key={i.name} disabled={!onPress} onPress={() => onPress?.(i.name)} style={{ marginBottom: 8 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
-            <T size={13} style={{ flexShrink: 1 }}>{i.name}</T>
-            <T size={13} bold>{fmt(i.value)}{total ? '  ' + Math.round((i.value / total) * 100) + '%' : ''}</T>
-          </View>
-          <View style={{ height: 8, backgroundColor: c.input, borderRadius: 4 }}>
-            <View style={{ height: 8, width: (Math.max(0, i.value) / max) * 100 + '%', backgroundColor: color, borderRadius: 4 }} />
-          </View>
-        </Pressable>
-      ))}
+      {items.map((i) => {
+        const st = catStyle(i.name, iconType);
+        const col = color ?? st.color;
+        return (
+          <Pressable key={i.name} disabled={!onPress} onPress={() => onPress?.(i.name)} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+            {iconType && <View style={{ marginRight: 12 }}><Badge icon={st.icon} color={st.color} size={34} /></View>}
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
+                <T size={13.5} weight="600" style={{ flexShrink: 1 }} numberOfLines={1}>{catLabel(i.name)}</T>
+                <T size={13.5} weight="700" num>{fmt(i.value)}{total ? <Text style={{ color: c.sub, fontWeight: '500' }}>{'  ' + Math.round((i.value / total) * 100) + '%'}</Text> : null}</T>
+              </View>
+              <View style={{ height: 7, backgroundColor: c.input, borderRadius: 4 }}>
+                <View style={{ height: 7, width: (Math.max(0, i.value) / max) * 100 + '%', backgroundColor: col, borderRadius: 4 }} />
+              </View>
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
-export function Progress({ value, color }: { value: number; color: string }) {
+export function Progress({ value, color, height = 9 }: { value: number; color: string; height?: number }) {
   const { c } = useTheme();
   return (
-    <View style={{ height: 8, backgroundColor: c.input, borderRadius: 4, marginVertical: 6 }}>
-      <View style={{ height: 8, width: Math.min(100, Math.max(0, value * 100)) + '%', backgroundColor: color, borderRadius: 4 }} />
+    <View style={{ height, backgroundColor: c.input, borderRadius: height / 2, marginVertical: 8, overflow: 'hidden' }}>
+      <View style={{ height, width: Math.min(100, Math.max(0, value * 100)) + '%', backgroundColor: color, borderRadius: height / 2 }} />
     </View>
   );
 }

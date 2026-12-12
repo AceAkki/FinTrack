@@ -6,12 +6,13 @@ import { fmt, num } from '../format';
 import { useNav } from '../nav';
 import { useStore } from '../store';
 import type { Account } from '../types';
-import { Btn, Card, Field, Line, Screen, Select, Sub, T, useTheme } from '../ui';
+import { Btn, Card, Chip, Field, Gradient, Icon, IconBtn, Line, Money, Overline, Screen, Sub, T, useTheme } from '../ui';
+import { kindStyle } from '../catstyle';
 
 export default function AccountsScreen() {
   const s = useStore();
   const nav = useNav();
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const rows = useMemo(() => accountBalances(s.tx, s.accounts, s.mains), [s.tx, s.accounts, s.mains]);
   const inv = useMemo(() => investmentRows(s.tx, s.investments, s.mains), [s.tx, s.investments, s.mains]);
   const nw = useMemo(() => netWorth(rows, inv, totalOwed(s.tx, s.tm)), [rows, inv, s.tx, s.tm]);
@@ -59,54 +60,79 @@ export default function AccountsScreen() {
   };
   const makeDefault = async (i: number) => { const l = [...s.accounts]; const [a] = l.splice(i, 1); await s.setAccounts([a, ...l]); };
 
+  const money = (v: number) => (v < 0 ? '−' : '') + '₹' + fmt(Math.abs(v), 2);
   return (
-    <Screen title="Accounts" onBack={nav.pop} right={<Btn small kind="ghost" title="+ Account" onPress={() => startEdit(s.accounts.length)} style={{ backgroundColor: c.card }} />}>
-      <Card>
-        <T bold size={15} style={{ marginBottom: 6 }}>Net worth</T>
-        <Line label="Cash, bank, wallets" value={fmt(nw.cashBank)} />
-        <Line label="Credit cards (negative = you owe)" value={fmt(nw.cards)} color={nw.cards < 0 ? c.red : undefined} />
-        <Line label="Investments" value={fmt(nw.investments)} />
-        <Line label="Others owe me" value={fmt(nw.owed)} color={c.amber} />
-        <Line label="Total" value={fmt(nw.total)} bold />
-      </Card>
-      {rows.map((r, i) => (
-        <Pressable key={r.name} onPress={() => setOpen(open === r.name ? null : r.name)} onLongPress={() => startEdit(i)}>
-          <Card>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <View>
-                <T bold>{r.name}{i === 0 ? '  (default)' : ''}</T>
-                <Sub>{r.kind}</Sub>
+    <Screen title="Accounts" onBack={nav.pop} right={<IconBtn icon="plus" onPress={() => startEdit(s.accounts.length)} color={c.onPrimary} bg={c.primary} label="Add account" />}>
+      <Gradient colors={c.hero} glow={dark ? c.glow : '#FFFFFF'} style={{ borderRadius: 26, padding: 20, marginBottom: 16 }}>
+        <T size={13} weight="600" color={c.heroSub}>Net worth</T>
+        <Money value={nw.total} size={32} weight="800" color={c.heroText} style={{ letterSpacing: -0.6 }} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14, marginHorizontal: -4 }}>
+          {[['Cash & bank', nw.cashBank], ['Cards', nw.cards], ['Investments', nw.investments], ['Owed to me', nw.owed]].map(([l, v]) => (
+            <View key={l as string} style={{ width: '50%', padding: 4 }}>
+              <View style={{ backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 14, padding: 10 }}>
+                <T size={11.5} weight="600" color={c.heroSub}>{l as string}</T>
+                <Money value={v as number} size={15} weight="800" color={c.heroText} />
               </View>
-              <T bold size={16} color={r.balance < 0 ? c.red : c.text}>{fmt(r.balance, 2)}</T>
             </View>
-            {r.difference != null && <Sub style={{ marginTop: 4, color: Math.abs(r.difference) < 0.005 ? c.green : c.red }}>{Math.abs(r.difference) < 0.005 ? 'Matches your statement' : 'Statement differs by ' + fmt(r.difference, 2)}</Sub>}
-            {open === r.name && (
-              <View style={{ marginTop: 8 }}>
-                <Line label="Opening balance" value={fmt(r.opening, 2)} />
-                <Line label="Income in" value={fmt(r.income, 2)} />
-                <Line label="Expenses paid (net of repaid)" value={fmt(r.expense, 2)} />
-                <Line label="Investments made" value={fmt(r.invest, 2)} />
-                <Line label="Transfers out" value={fmt(r.transOut, 2)} />
-                <Line label="Transfers in" value={fmt(r.transIn, 2)} />
-                <View style={{ flexDirection: 'row', marginTop: 8 }}>
-                  <Btn small kind="ghost" title="Edit" onPress={() => startEdit(i)} style={{ marginRight: 8 }} />
-                  {i !== 0 && <Btn small kind="ghost" title="Make default" onPress={() => makeDefault(i)} />}
+          ))}
+        </View>
+      </Gradient>
+
+      {rows.map((r, i) => {
+        const k = kindStyle(r.kind);
+        const isOpen = open === r.name;
+        return (
+          <Card key={r.name} pad={0} style={{ overflow: 'hidden' }}>
+            <Pressable onLongPress={() => startEdit(i)} onPress={() => setOpen(isOpen ? null : r.name)}>
+              <Gradient colors={k.grad} glow="#FFFFFF" style={{ padding: 16, flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}><Icon name={k.icon} size={22} color="#FFFFFF" /></View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <T weight="800" size={15.5} color="#FFFFFF" numberOfLines={1}>{r.name}</T>
+                  <T size={12} weight="600" color="rgba(255,255,255,0.82)">{r.kind}{i === 0 ? ' · Default' : ''}</T>
                 </View>
+                <Money value={r.balance} size={18} weight="800" color="#FFFFFF" dec={2} />
+              </Gradient>
+            </Pressable>
+            {(r.difference != null || isOpen) && (
+              <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+                {r.difference != null && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: isOpen ? 6 : 0 }}>
+                    <Icon name={Math.abs(r.difference) < 0.005 ? 'check-circle' : 'alert-circle'} size={16} color={Math.abs(r.difference) < 0.005 ? c.green : c.red} />
+                    <Sub style={{ marginLeft: 6, fontWeight: '600', color: Math.abs(r.difference) < 0.005 ? c.green : c.red }}>{Math.abs(r.difference) < 0.005 ? 'Matches your statement' : 'Statement differs by ' + money(r.difference)}</Sub>
+                  </View>
+                )}
+                {isOpen && (
+                  <View>
+                    <Line label="Opening balance" value={money(r.opening)} />
+                    <Line label="Income in" value={money(r.income)} color={c.green} />
+                    <Line label="Expenses paid (net of repaid)" value={money(r.expense)} />
+                    <Line label="Investments made" value={money(r.invest)} />
+                    <Line label="Transfers out" value={money(r.transOut)} />
+                    <Line label="Transfers in" value={money(r.transIn)} />
+                    <View style={{ flexDirection: 'row', marginTop: 10, marginBottom: 4 }}>
+                      <Btn small kind="ghost" icon="pencil" title="Edit" onPress={() => startEdit(i)} style={{ marginRight: 8 }} />
+                      {i !== 0 && <Btn small kind="ghost" icon="star-outline" title="Make default" onPress={() => makeDefault(i)} />}
+                    </View>
+                  </View>
+                )}
               </View>
             )}
           </Card>
-        </Pressable>
-      ))}
-      <Sub>Entries with no account count in the default (first) account. Enter each account's opening balance as of your tracking start date ({s.startDate}) - change that date in Settings. Tap an account for details; add your bank statement balance in Edit to check it.</Sub>
+        );
+      })}
+      <Sub>Entries with no account count in the default account. Opening balances are as of your tracking start date ({s.startDate}); change it in Settings. Tap an account for details; add your bank statement balance in Edit to check it.</Sub>
 
       <Modal visible={editing != null} animationType="slide" onRequestClose={() => setEditing(null)}>
         <Screen title={editing && s.accounts[editing.idx] ? 'Edit account' : 'New account'} onBack={() => setEditing(null)}>
-          <Field label="Account name" value={name} onChangeText={setName} placeholder="e.g. HDFC Savings" />
-          <Select label="Kind" value={kind} options={ACCOUNT_KINDS} onChange={setKind} />
-          <Field label={'Opening balance (as of ' + s.startDate + ')'} value={opening} onChangeText={setOpening} keyboardType="decimal-pad" signed placeholder="0 (credit card you owe on: tap ± for negative)" />
-          <Field label="Statement balance (optional - to check)" value={statement} onChangeText={setStatement} keyboardType="decimal-pad" signed />
-          <Btn title="Save" onPress={save} />
-          {editing && s.accounts[editing.idx] && <Btn title="Delete account" kind="danger" style={{ marginTop: 10 }} onPress={remove} />}
+          <Field label="Account name" value={name} onChangeText={setName} placeholder="e.g. HDFC Savings" icon="form-textbox" />
+          <Overline style={{ marginBottom: 8, marginLeft: 2 }}>Kind</Overline>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
+            {ACCOUNT_KINDS.map((x) => <Chip key={x} label={x} icon={kindStyle(x).icon} active={kind === x} color={kindStyle(x).grad[0]} onPress={() => setKind(x)} />)}
+          </View>
+          <Field label={'Opening balance (as of ' + s.startDate + ')'} value={opening} onChangeText={setOpening} keyboardType="decimal-pad" signed placeholder="0 · credit card you owe on: tap ±" icon="cash" />
+          <Field label="Statement balance (optional, to check)" value={statement} onChangeText={setStatement} keyboardType="decimal-pad" signed icon="file-document-check-outline" />
+          <Btn title="Save" icon="check" onPress={save} />
+          {editing && s.accounts[editing.idx] && <Btn title="Delete account" icon="delete-outline" kind="danger" style={{ marginTop: 10 }} onPress={remove} />}
         </Screen>
       </Modal>
     </Screen>

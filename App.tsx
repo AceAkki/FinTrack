@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, Modal, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Modal, Pressable, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavCtx, type Route, type Tab } from './src/nav';
 import { StoreProvider, useStore } from './src/store';
-import { ThemeProvider, useTheme } from './src/ui';
+import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
+import { Gradient, Icon, ThemeProvider, useShadow, useTheme, Text } from './src/ui';
 import AccountsScreen from './src/screens/AccountsScreen';
 import AddScreen from './src/screens/AddScreen';
 import BudgetScreen from './src/screens/BudgetScreen';
@@ -22,17 +23,18 @@ import TransactionsScreen from './src/screens/TransactionsScreen';
 /** How long the app may stay in the background before it asks to be unlocked again. */
 const LOCK_AFTER_MS = 30_000;
 
-const TABS:{ key: Tab; label: string; icon: string }[] = [
-  { key: 'home', label: 'Home', icon: '◧' },
-  { key: 'tx', label: 'Entries', icon: '☰' },
-  { key: 'summary', label: 'Summary', icon: '▦' },
-  { key: 'budget', label: 'Budget', icon: '◔' },
-  { key: 'more', label: 'More', icon: '⋯' },
+// Stats covers both Summary and Budget (a switch at the top of each); the centre slot is the Add button.
+const TABS: { key: Tab; label: string; icon: string; iconOff: string; also?: Tab }[] = [
+  { key: 'home', label: 'Home', icon: 'home-variant', iconOff: 'home-variant-outline' },
+  { key: 'tx', label: 'Entries', icon: 'receipt-text', iconOff: 'receipt-text-outline' },
+  { key: 'summary', label: 'Stats', icon: 'chart-donut', iconOff: 'chart-donut-variant', also: 'budget' },
+  { key: 'more', label: 'More', icon: 'view-grid', iconOff: 'view-grid-outline' },
 ];
 
 function Root() {
   const s = useStore();
   const { c, dark } = useTheme();
+  const shadow = useShadow();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('home');
   const [stack, setStack] = useState<Route[]>([]);
@@ -107,22 +109,29 @@ function Root() {
   return (
     <NavCtx.Provider value={{ push, pop, tab, setTab: (t) => { setStack([]); setTab(t); } }}>
       <View style={{ flex: 1, backgroundColor: c.bg }}>
-        <StatusBar style={dark ? 'dark' : 'light'} />
+        <StatusBar style={dark ? 'light' : 'dark'} />
         <View style={{ flex: 1 }}>{body}</View>
         {!top && (
-          <View style={{ flexDirection: 'row', backgroundColor: c.card, borderTopWidth: 0.5, borderTopColor: c.border, paddingBottom: insets.bottom + 6, paddingTop: 6 }}>
-            {TABS.map((t) => (
-              <Pressable key={t.key} onPress={() => setTab(t.key)} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
-                <Text style={{ fontSize: 20, color: tab === t.key ? c.primary : c.sub }}>{t.icon}</Text>
-                <Text style={{ fontSize: 11, color: tab === t.key ? c.primary : c.sub, fontWeight: tab === t.key ? '700' : '400' }}>{t.label}</Text>
-              </Pressable>
-            ))}
+          <View style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + 10, height: 66, borderRadius: 26, backgroundColor: c.card, flexDirection: 'row', alignItems: 'center', borderWidth: dark ? 0.5 : 0, borderColor: c.border, ...shadow, ...(dark ? {} : { shadowOpacity: 0.12, elevation: 10 }) }}>
+            {[TABS[0], TABS[1], null, TABS[2], TABS[3]].map((t, i) => {
+              if (!t) return (
+                <View key="add" style={{ flex: 1, alignItems: 'center' }}>
+                  <Pressable onPress={() => push({ name: 'add' })} accessibilityRole="button" accessibilityLabel="Add entry" style={({ pressed }) => ({ marginTop: -30, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+                    <Gradient colors={dark ? ['#8593FF', '#B38CFF'] : c.hero} style={{ width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: c.bg }}>
+                      <Icon name="plus" size={30} color="#FFFFFF" />
+                    </Gradient>
+                  </Pressable>
+                </View>
+              );
+              const on = tab === t.key || tab === t.also;
+              return (
+                <Pressable key={t.key} onPress={() => setTab(t.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', paddingVertical: 8 }}>
+                  <Icon name={on ? t.icon : t.iconOff} size={24} color={on ? c.primary : c.faint} />
+                  <Text style={{ fontSize: 11, marginTop: 3, color: on ? c.primary : c.faint, fontWeight: on ? '800' : '600' }}>{t.label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
-        )}
-        {!top && (tab === 'home' || tab === 'tx') && (
-          <Pressable onPress={() => push({ name: 'add' })} style={{ position: 'absolute', right: 18, bottom: 76 + insets.bottom, width: 56, height: 56, borderRadius: 28, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', elevation: 6 }}>
-            <Text style={{ color: c.onPrimary, fontSize: 30, marginTop: -2 }}>+</Text>
-          </Pressable>
         )}
         {/* The lock covers the screens instead of replacing them, so a half-filled form survives a lock.
             It is a Modal so it also covers any dialog that was open. */}
@@ -140,5 +149,8 @@ function ThemedRoot() {
 }
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
+  // wait for the bundled font (it loads from the app itself, no internet); on an error carry on with the phone's font
+  if (!fontsLoaded && !fontError) return null;
   return <SafeAreaProvider><StoreProvider><ThemedRoot /></StoreProvider></SafeAreaProvider>;
 }
