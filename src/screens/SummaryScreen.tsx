@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { monthlySummary, yearsIn } from '../calc';
 import { fmt, MONTHS } from '../format';
@@ -39,56 +39,27 @@ function Table({ rows }: { rows: TRow[] }) {
   const { c, dark } = useTheme();
   const shadow = useShadow();
   const { width } = useWindowDimensions();
-  const scrollX = useRef(new Animated.Value(0)).current;
-
   const cardWidth = width - 52;
-  const gap = 12;
-  const snapInterval = cardWidth + gap;
 
   return (
-    <Animated.ScrollView
+    <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      snapToInterval={snapInterval}
+      snapToInterval={cardWidth + 12}
       decelerationRate="fast"
       contentContainerStyle={{ paddingHorizontal: 2, paddingBottom: 4 }}
-      onScroll={Animated.event(
-        [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-        { useNativeDriver: true }
-      )}
-      scrollEventThrottle={16}
     >
       {MONTHS.map((month, monthIndex) => {
-        const inputRange = [
-          (monthIndex - 1) * snapInterval,
-          monthIndex * snapInterval,
-          (monthIndex + 1) * snapInterval,
-        ];
-
-        const scale = scrollX.interpolate({
-          inputRange,
-          outputRange: [0.96, 1, 0.96],
-          extrapolate: 'clamp',
-        });
-
-        const opacity = scrollX.interpolate({
-          inputRange,
-          outputRange: [0.72, 1, 0.72],
-          extrapolate: 'clamp',
-        });
-
         const monthRows = rows.filter(
           (row) => row.head || row.cells[monthIndex] !== undefined
         );
 
         return (
-          <Animated.View
+          <View
             key={month}
             style={{
               width: cardWidth,
-              marginRight: gap,
-              opacity,
-              transform: [{ scale }],
+              marginRight: 12,
               backgroundColor: c.card,
               borderRadius: 18,
               padding: 16,
@@ -132,9 +103,7 @@ function Table({ rows }: { rows: TRow[] }) {
                     alignItems: 'center',
                     paddingVertical: 8,
                     borderBottomWidth:
-                      index === monthRows.length - 1
-                        ? 0
-                        : StyleSheet.hairlineWidth,
+                      index === monthRows.length - 1 ? 0 : StyleSheet.hairlineWidth,
                     borderColor: c.border,
                   }}
                 >
@@ -147,7 +116,6 @@ function Table({ rows }: { rows: TRow[] }) {
                     >
                       {row.label}
                     </T>
-
                     {row.total != null && <Sub>Year: {fmt(row.total)}</Sub>}
                   </View>
 
@@ -166,13 +134,12 @@ function Table({ rows }: { rows: TRow[] }) {
                 </View>
               );
             })}
-          </Animated.View>
+          </View>
         );
       })}
-    </Animated.ScrollView>
+    </ScrollView>
   );
 }
-
 
 
 export default function SummaryScreen() {
@@ -216,7 +183,7 @@ export default function SummaryScreen() {
           ]} />
         </Card>
         <SectionTitle title="Month by month" />
-        <Sub style={{ marginBottom: 10 }}>Opening balance = starting balance (Accounts) + everything earned minus spent and invested before that month. Swipe through the cards to compare months.</Sub>
+        <Sub style={{ marginBottom: 10 }}>Opening balance = starting balance (Accounts) + everything earned minus spent and invested before that month. Swipe sideways for all months.</Sub>
         <Table rows={overview} />
         <View style={{ height: 18 }} />
         <SectionTitle title="By category" />
