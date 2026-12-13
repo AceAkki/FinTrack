@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, Switch, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
-import { Badge, Btn, Card, Chip, confirm, DateField, Gradient, Row, Screen, Sub, T, useTheme } from '../ui';
+import { Badge, Btn, Card, Chip, confirm, DateField, Gradient, Row, Screen, Sub, T, useTheme, notice, Toggle } from '../ui';
 
 export default function SettingsScreen() {
   const s = useStore();
@@ -16,7 +16,7 @@ export default function SettingsScreen() {
   const toggleLock = async (on: boolean) => {
     if (!on) { await s.setMeta('lock', '0'); return; }
     const level = await LocalAuthentication.getEnrolledLevelAsync();
-    if (level === LocalAuthentication.SecurityLevel.NONE) { Alert.alert('Not available', 'Set up a fingerprint, face or screen lock in your phone settings first.'); return; }
+    if (level === LocalAuthentication.SecurityLevel.NONE) { notice('Not available', 'Set up a fingerprint, face or screen lock in your phone settings first.'); return; }
     const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Confirm to turn on app lock' });
     if (r.success) await s.setMeta('lock', '1');
   };
@@ -49,9 +49,9 @@ export default function SettingsScreen() {
 
       <Card pad={6} style={{ paddingHorizontal: 14 }}>
         <Row left={<Badge icon="fingerprint" color="#4B5BF6" size={38} />} title="App lock" sub="Fingerprint, face or phone lock to open"
-          right={<Switch value={s.meta.lock === '1'} onValueChange={toggleLock} trackColor={{ true: c.primary, false: c.border }} thumbColor="#FFFFFF" />} />
+          right={<Toggle value={s.meta.lock === '1'} onValueChange={toggleLock} />} />
         <Row last left={<Badge icon="bell-ring" color="#F59F00" size={38} />} title="Budget alerts" sub="At 80% and when a category goes over"
-          right={<Switch value={s.meta.alerts !== '0'} onValueChange={(v) => s.setMeta('alerts', v ? '1' : '0')} trackColor={{ true: c.primary, false: c.border }} thumbColor="#FFFFFF" />} />
+          right={<Toggle value={s.meta.alerts !== '0'} onValueChange={(v) => s.setMeta('alerts', v ? '1' : '0')} />} />
       </Card>
 
       <Card>

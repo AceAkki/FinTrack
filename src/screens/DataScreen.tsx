@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { pickBase64, pickText, shareFile, XLSX_MIME } from '../files';
 import { todayYmd } from '../format';
 import { useNav } from '../nav';
@@ -7,7 +7,7 @@ import { useStore } from '../store';
 import { buildWorkbook, parseWorkbook } from '../xlsx';
 import type { ImportData } from '../types';
 import { backupToImport } from '../backup';
-import { Btn, Card, confirm, Screen, Sub, T, useTheme, Badge } from '../ui';
+import { Btn, Card, confirm, Screen, Sub, T, useTheme, Badge, notice, choose } from '../ui';
 
 export default function DataScreen() {
   const s = useStore();
@@ -17,20 +17,20 @@ export default function DataScreen() {
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
-    try { await fn(); } catch (e) { Alert.alert('Something went wrong', e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+    try { await fn(); } catch (e) { notice('Something went wrong', e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
 
   const importExcel = () => run(async () => {
     const b64 = await pickBase64();
     if (!b64) return;
     const d = parseWorkbook(b64);
-    if (!d.tx.length && !d.mains.length) { Alert.alert('Nothing found', 'This file has no Transactions or Categories sheet in the tracker layout.'); return; }
+    if (!d.tx.length && !d.mains.length) { notice('Nothing found', 'This file has no Transactions or Categories sheet in the tracker layout.'); return; }
     const skippedMsg = d.skipped ? '\n\n' + d.skipped + (d.skipped === 1 ? ' row has' : ' rows have') + ' a date but no amount the app can read, and will be left out. Check the Amount column of those rows in Excel.' : '';
     const msg = d.tx.length + ' transactions, ' + d.mains.length + ' categories, ' + d.accounts.length + ' accounts, ' + d.investments.length + ' investments, ' + d.budgets.length + ' budgets found.' + skippedMsg;
-    Alert.alert('Import Excel', msg + '\n\nReplace everything in the app, or add only what is new?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Add new only', onPress: () => run(async () => { const n = await s.importData(d, 'merge'); Alert.alert('Done', n + ' new transactions added.'); }) },
-      { text: 'Replace all', style: 'destructive', onPress: () => run(async () => { const n = await s.importData(d, 'replace'); Alert.alert('Done', n + ' transactions imported.'); }) },
+    choose('Import Excel', msg + '\n\nReplace everything in the app, or add only what is new?', [
+      { text: 'Add new only', kind: 'primary', onPress: () => run(async () => { const n = await s.importData(d, 'merge'); notice('Done', n + ' new transactions added.'); }) },
+      { text: 'Replace all', kind: 'danger', onPress: () => run(async () => { const n = await s.importData(d, 'replace'); notice('Done', n + ' transactions imported.'); }) },
+      { text: 'Cancel', kind: 'ghost' },
     ]);
   });
   const exportExcel = () => run(async () => {
@@ -45,14 +45,14 @@ export default function DataScreen() {
     const text = await pickText();
     if (!text) return;
     let j: any;
-    try { j = JSON.parse(text); } catch { Alert.alert('Not a backup', 'This file is not a valid backup.'); return; }
-    if (j?.app !== 'expense-tracker' || !Array.isArray(j.tx)) { Alert.alert('Not a backup', 'This file is not an Expense Tracker backup.'); return; }
+    try { j = JSON.parse(text); } catch { notice('Not a backup', 'This file is not a valid backup.'); return; }
+    if (j?.app !== 'expense-tracker' || !Array.isArray(j.tx)) { notice('Not a backup', 'This file is not an Expense Tracker backup.'); return; }
     let d: ImportData;
-    try { d = backupToImport(j); } catch (e) { Alert.alert('Not a backup', 'This backup file is damaged: ' + (e instanceof Error ? e.message : String(e))); return; }
+    try { d = backupToImport(j); } catch (e) { notice('Not a backup', 'This backup file is damaged: ' + (e instanceof Error ? e.message : String(e))); return; }
     confirm('Restore backup?', d.tx.length + ' transactions. This replaces everything now in the app (app lock stays as it is on this phone).', () => run(async () => {
       // one transaction: entries, categories, accounts, investments, budgets, recurring items and settings
       await s.importData(d, 'replace');
-      Alert.alert('Restored', 'Backup restored.');
+      notice('Restored', 'Backup restored.');
     }), 'Restore');
   });
   const wipe = () => confirm('Erase all data?', 'This deletes every entry, account, investment and budget on this phone. Export a backup first.', () => confirm('Really erase everything?', 'This cannot be undone.', () => run(() => s.wipe()), 'Erase all'), 'Continue');

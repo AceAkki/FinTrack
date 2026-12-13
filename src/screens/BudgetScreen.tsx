@@ -39,10 +39,10 @@ export default function BudgetScreen() {
               center={<View style={{ alignItems: 'center' }}><T weight="800" size={20} num>{pct(used)}</T><Sub>used</Sub></View>} />
             <View style={{ flex: 1, marginLeft: 18 }}>
               <Sub>Spent of ₹{fmt(total.b)}</Sub>
-              <Money value={total.s} size={22} weight="800" color={total.s > total.b ? c.red : c.text} />
+              <Money animate value={total.s} size={22} weight="800" color={total.s > total.b ? c.red : c.text} />
               <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginVertical: 10 }} />
               <Sub>{total.b - total.s >= 0 ? 'Left to spend' : 'Over by'}</Sub>
-              <Money value={Math.abs(total.b - total.s)} size={17} weight="800" color={total.b - total.s >= 0 ? c.green : c.red} />
+              <Money animate value={Math.abs(total.b - total.s)} size={17} weight="800" color={total.b - total.s >= 0 ? c.green : c.red} />
             </View>
           </View>
         </Card>

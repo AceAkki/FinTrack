@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Modal, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { catStyle, label } from '../catstyle';
 import { investmentRows } from '../calc';
 import { fmt, num, pct, prettyDate, todayYmd } from '../format';
 import { useNav } from '../nav';
 import { useStore } from '../store';
 import type { Investment } from '../types';
-import { Badge, Btn, Card, confirm, DateField, Empty, Field, Gradient, IconBtn, Line, Money, Screen, Select, Sub, T, useTheme } from '../ui';
+import { Badge, Btn, Card, confirm, DateField, Empty, Field, Gradient, IconBtn, Line, Money, Screen, Select, Sub, T, useTheme, notice, FormSheet } from '../ui';
 
 export default function InvestmentsScreen() {
   const s = useStore();
@@ -22,7 +22,7 @@ export default function InvestmentsScreen() {
     setForm(i);
   };
   const save = async () => {
-    if (!f.name.trim()) { Alert.alert('Name needed', 'Give the investment a name.'); return; }
+    if (!f.name.trim()) { notice('Name needed', 'Give the investment a name.'); return; }
     const base = { name: f.name.trim(), category: f.category, heldAt: f.heldAt.trim(), startDate: f.startDate, otherInvested: num(f.other), currentValue: f.value.trim() === '' ? null : num(f.value), valueDate: f.value.trim() === '' ? f.valueDate : f.valueDate || todayYmd(), notes: f.notes.trim() };
     const editing = form !== 'new' && form != null ? form : null;
     setForm(null);
@@ -34,7 +34,7 @@ export default function InvestmentsScreen() {
     <Screen title="Investments" onBack={nav.pop} right={<IconBtn icon="plus" onPress={() => open('new')} color={c.onPrimary} bg={c.primary} label="New investment" />}>
       <Gradient colors={dark ? c.hero : ['#6741D9', '#9C36B5']} glow={dark ? c.glow : '#FFFFFF'} style={{ borderRadius: 26, padding: 20, marginBottom: 16 }}>
         <T size={13} weight="600" color={c.heroSub}>Current value</T>
-        <Money value={tot.val} size={32} weight="800" color={c.heroText} />
+        <Money animate value={tot.val} size={32} weight="800" color={c.heroText} />
         <View style={{ flexDirection: 'row', marginTop: 14, marginHorizontal: -4 }}>
           {[['Invested', tot.inv], ['Received', tot.rec], ['Gain / loss', tot.gain]].map(([l, v]) => (
             <View key={l as string} style={{ flex: 1, padding: 4 }}>
@@ -73,8 +73,8 @@ export default function InvestmentsScreen() {
       })}
       <Sub>Money you put in: add an Investment entry with the same name in Description. Interest, dividends or maturity you receive: an Income entry with the same Description. The yearly return shows after 90 days and is only rough for SIPs.</Sub>
 
-      <Modal visible={form != null} animationType="slide" onRequestClose={() => setForm(null)}>
-        <Screen title={form === 'new' ? 'New investment' : 'Edit investment'} onBack={() => setForm(null)}>
+      <FormSheet visible={form != null} title={form === 'new' ? 'New investment' : 'Edit investment'} onClose={() => setForm(null)}>
+        <View>
           <Field label="Name (must match the Description of its entries)" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} />
           <Select label="Category" value={f.category} options={invCats} onChange={(v) => setF({ ...f, category: v })} allowClear />
           <Field label="Held at (bank / broker)" value={f.heldAt} onChangeText={(v) => setF({ ...f, heldAt: v })} />
@@ -85,8 +85,8 @@ export default function InvestmentsScreen() {
           <Field label="Notes" value={f.notes} onChangeText={(v) => setF({ ...f, notes: v })} multiline />
           <Btn title="Save" icon="check" onPress={save} />
           {form !== 'new' && form != null && <Btn title="Delete" icon="delete-outline" kind="danger" style={{ marginTop: 10 }} onPress={() => confirm('Delete investment?', form.name + ' (your entries stay)', async () => { const id = form.id; setForm(null); await s.removeInvestment(id); })} />}
-        </Screen>
-      </Modal>
+        </View>
+      </FormSheet>
     </Screen>
   );
 }

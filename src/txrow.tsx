@@ -1,10 +1,10 @@
 import React from 'react';
 import { View } from 'react-native';
-import { checkTx, myAmount, owed } from './calc';
+import { myAmount, owed } from './calc';
 import { fmtAmt, MONTHS, parseYmd, todayYmd, ymd } from './format';
 import { useStore } from './store';
 import type { Tx } from './types';
-import { CatBadge, Icon, label, Money, Row, Sub, T, useTheme } from './ui';
+import { CatBadge, label, Money, Row, Sub, T, useTheme } from './ui';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -38,7 +38,6 @@ export function TxRow({ t, onPress, onLongPress, last, showDate }: { t: Tx; onPr
   const s = useStore();
   const { c } = useTheme();
   const ty = s.tm.get(t.main);
-  const issue = checkTx(t, s.mains, s.accounts);
   const owedNow = owed(t, s.tm);
   const title = t.description || t.sub || label(t.main);
   const where = ty === 'Transfer' ? (t.account || 'Outside') + ' → ' + (t.toAccount || 'Outside') : t.account || s.defaultAccount;
@@ -53,12 +52,6 @@ export function TxRow({ t, onPress, onLongPress, last, showDate }: { t: Tx; onPr
       sub={
         <View>
           <Sub numberOfLines={1} style={{ marginTop: 2 }}>{meta}</Sub>
-          {issue !== '' && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
-              <Icon name="alert-circle" size={13} color={c.amber} />
-              <Sub style={{ color: c.amber, marginLeft: 4, fontWeight: '600' }}>{issue}</Sub>
-            </View>
-          )}
         </View>
       }
       right={

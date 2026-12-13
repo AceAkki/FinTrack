@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { checkTx } from '../calc';
@@ -9,7 +9,7 @@ import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
 import { TX_TYPES, type NewTx, type TxType } from '../types';
-import { Badge, Btn, Card, CatBadge, Chip, confirm, DateField, Field, Icon, IconBtn, Overline, Select, Seg, Sub, T, TYPE_COLOR, useTheme, NO_OUTLINE, TextInput } from '../ui';
+import { Badge, Btn, Card, CatBadge, Chip, confirm, DateField, Field, Icon, IconBtn, Overline, Select, Seg, Sub, T, TYPE_COLOR, useTheme, NO_OUTLINE, TextInput, notice, Toggle, AmountInput } from '../ui';
 
 
 export default function AddScreen({ id, preset }: { id?: number; preset?: Partial<NewTx> }) {
@@ -74,10 +74,10 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
 
   const build = (): NewTx | null => {
     const a = num(amount);
-    if (!main) { Alert.alert('Pick a category', 'Choose the main category first.'); return null; }
-    if (!(a > 0)) { Alert.alert('Amount needed', 'Enter an amount above zero.'); return null; }
+    if (!main) { notice('Pick a category', 'Choose the main category first.'); return null; }
+    if (!(a > 0)) { notice('Amount needed', 'Enter an amount above zero.'); return null; }
     const sh = type === 'Transfer' || !split ? 0 : num(share);
-    if (sh > a) { Alert.alert('Check the split', "Others' share cannot be more than the amount."); return null; }
+    if (sh > a) { notice('Check the split', "Others' share cannot be more than the amount."); return null; }
     return {
       date, main, sub, description: desc.trim(), amount: a, payment, notes: notes.trim(), share: sh,
       splitWith: sh || type === 'Transfer' ? splitWith.trim() : '', repaid: type === 'Transfer' || split ? num(repaid) : 0, account, toAccount: type === 'Transfer' ? toAccount : '',
@@ -92,13 +92,13 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
     const t = build();
     if (!t) return;
     const w = warn(t);
-    if (w) { Alert.alert('Check the accounts', w); return; }
+    if (w) { notice('Check the accounts', w); return; }
     savingRef.current = true;
     setSaving(true);
     try {
       if (editing) await s.editTx({ ...t, id: editing.id }); else await s.addTx(t);
     } catch (e) {
-      Alert.alert('Not saved', e instanceof Error ? e.message : String(e));
+      notice('Not saved', e instanceof Error ? e.message : String(e));
       return;
     } finally {
       savingRef.current = false;
@@ -116,12 +116,12 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
     try {
       await s.saveRecurring({ name: name.trim(), main: t.main, sub: t.sub, description: t.description, amount: t.amount, payment: t.payment, account: t.account, toAccount: t.toAccount, day: Number(t.date.slice(8, 10)) });
     } catch (e) {
-      Alert.alert('Not saved', e instanceof Error ? e.message : String(e));
+      notice('Not saved', e instanceof Error ? e.message : String(e));
       return;
     } finally {
       savingRef.current = false;
     }
-    Alert.alert('Saved', 'Find it under More → Recurring entries.');
+    notice('Saved', 'Find it under More → Recurring entries.');
   };
   const tColor = TYPE_COLOR(c, type);
   const typeColors = Object.fromEntries(TX_TYPES.map((t) => [t, TYPE_COLOR(c, t)])) as Record<TxType, string>;
@@ -148,11 +148,7 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
 
         {/* ---------- amount */}
         <View style={{ alignItems: 'center', paddingVertical: 22 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <T weight="700" size={30} color={tColor} style={{ marginRight: 4, opacity: 0.8 }}>₹</T>
-            <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.faint} autoFocus={!editing && !preset}
-              accessibilityLabel="Amount" style={[NO_OUTLINE, { fontSize: 46, fontWeight: '800', color: tColor, minWidth: 60, textAlign: 'center', paddingVertical: 0, fontVariant: ['tabular-nums'] }]} />
-          </View>
+          <AmountInput value={amount} onChangeText={setAmount} color={tColor} autoFocus={!editing && !preset} />
           {split && num(share) > 0 && num(amount) > 0 && <Sub style={{ marginTop: 4 }}>Your share ₹{fmtAmt(num(amount) - num(share))}</Sub>}
         </View>
 
@@ -235,7 +231,7 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
                 <T weight="700">Split with others</T>
                 <Sub>You paid in full; part of it is theirs</Sub>
               </View>
-              <Switch value={split} onValueChange={setSplit} trackColor={{ true: c.primary, false: c.border }} thumbColor="#FFFFFF" />
+              <Toggle value={split} onValueChange={setSplit} />
             </View>
             {split && (
               <View style={{ marginTop: 14 }}>

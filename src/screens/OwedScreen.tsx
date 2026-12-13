@@ -40,7 +40,7 @@ export default function OwedScreen() {
     <Screen title="Others owe me" onBack={nav.pop} subtitle="Every entry counted in the total">
       <Card>
         <Sub>Still to receive</Sub>
-        <Money value={total} size={30} weight="800" color={c.amber} />
+        <Money animate value={total} size={30} weight="800" color={c.amber} />
         <Sub style={{ marginTop: 8 }}>Tap an entry to edit it, for example to record what has been paid back. A split bill counts its share minus Repaid, money lent counts the full amount minus Repaid, and money received back reduces it.</Sub>
       </Card>
       {groups.length === 0 && <Empty icon="check-circle-outline" title="Nobody owes you" text="Entries with an Others' Share, or Lent to Someone, show up here until they are paid back." />}

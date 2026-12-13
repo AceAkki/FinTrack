@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { accountBalances, investmentRows, netWorth, totalOwed } from '../calc';
 import { ACCOUNT_KINDS } from '../defaults';
 import { fmt, num } from '../format';
 import { useNav } from '../nav';
 import { useStore } from '../store';
 import type { Account } from '../types';
-import { Btn, Card, Chip, Field, Gradient, Icon, IconBtn, Line, Money, Overline, Screen, Sub, T, useTheme } from '../ui';
+import { Btn, Card, Chip, Field, Gradient, Icon, IconBtn, Line, Money, Overline, Screen, Sub, T, useTheme, notice, FormSheet } from '../ui';
 import { kindStyle } from '../catstyle';
 
 export default function AccountsScreen() {
@@ -22,6 +22,7 @@ export default function AccountsScreen() {
   const [opening, setOpening] = useState('');
   const [statement, setStatement] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  
 
   const startEdit = (idx: number) => {
     const a: Account | undefined = s.accounts[idx];
@@ -31,9 +32,9 @@ export default function AccountsScreen() {
   const save = async () => {
     if (!editing) return;
     const nm = name.trim();
-    if (!nm) { Alert.alert('Name needed', 'Give the account a name.'); return; }
+    if (!nm) { notice('Name needed', 'Give the account a name.'); return; }
     const list = [...s.accounts];
-    if (list.some((a, i) => a.name.toLowerCase() === nm.toLowerCase() && i !== editing.idx)) { Alert.alert('Already exists', 'Another account has this name.'); return; }
+    if (list.some((a, i) => a.name.toLowerCase() === nm.toLowerCase() && i !== editing.idx)) { notice('Already exists', 'Another account has this name.'); return; }
     const next: Account = { name: nm, kind, opening: num(opening), statement: statement.trim() === '' ? null : num(statement) };
     const old = list[editing.idx];
     if (old) list[editing.idx] = next; else list.push(next);
@@ -50,7 +51,7 @@ export default function AccountsScreen() {
     if (!editing) return;
     const a = s.accounts[editing.idx];
     if (used(a.name, editing.idx === 0)) {
-      Alert.alert('Account in use', editing.idx === 0
+      notice('Account in use', editing.idx === 0
         ? 'Entries or recurring items use this account (including those with no account, which count in the default account). Rename it instead, or change those entries first.'
         : 'Entries or recurring items use this account. Rename it instead, or change those entries first.');
       return;
@@ -61,11 +62,28 @@ export default function AccountsScreen() {
   const makeDefault = async (i: number) => { const l = [...s.accounts]; const [a] = l.splice(i, 1); await s.setAccounts([a, ...l]); };
 
   const money = (v: number) => (v < 0 ? '−' : '') + '₹' + fmt(Math.abs(v), 2);
+  
+  rows.sort((a, b) => {
+    if (a.kind === ACCOUNT_KINDS[0]) {
+        return -1;
+    }
+    if (b.kind === ACCOUNT_KINDS[0]) {
+        return 1;
+    }
+    if (a.kind === ACCOUNT_KINDS[1]) {
+        return -1;
+    }
+    if ( b.kind === ACCOUNT_KINDS[1]) {
+        return 1;
+    }
+    return 0;
+  })
+  
   return (
     <Screen title="Accounts" onBack={nav.pop} right={<IconBtn icon="plus" onPress={() => startEdit(s.accounts.length)} color={c.onPrimary} bg={c.primary} label="Add account" />}>
       <Gradient colors={c.hero} glow={dark ? c.glow : '#FFFFFF'} style={{ borderRadius: 26, padding: 20, marginBottom: 16 }}>
         <T size={13} weight="600" color={c.heroSub}>Net worth</T>
-        <Money value={nw.total} size={32} weight="800" color={c.heroText} style={{ letterSpacing: -0.6 }} />
+        <Money animate value={nw.total} size={32} weight="800" color={c.heroText} style={{ letterSpacing: -0.6 }} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14, marginHorizontal: -4 }}>
           {[['Cash & bank', nw.cashBank], ['Cards', nw.cards], ['Investments', nw.investments], ['Owed to me', nw.owed]].map(([l, v]) => (
             <Pressable key={l as string} disabled={l !== 'Owed to me'} onPress={() => nav.push({ name: 'owed' })} style={{ width: '50%', padding: 4 }}>
@@ -122,8 +140,8 @@ export default function AccountsScreen() {
       })}
       <Sub>Entries with no account count in the default account. Opening balances are as of your tracking start date ({s.startDate}); change it in Settings. Tap an account for details; add your bank statement balance in Edit to check it.</Sub>
 
-      <Modal visible={editing != null} animationType="slide" onRequestClose={() => setEditing(null)}>
-        <Screen title={editing && s.accounts[editing.idx] ? 'Edit account' : 'New account'} onBack={() => setEditing(null)}>
+      <FormSheet visible={editing != null} title={editing && s.accounts[editing.idx] ? 'Edit account' : 'New account'} onClose={() => setEditing(null)}>
+        <View>
           <Field label="Account name" value={name} onChangeText={setName} placeholder="e.g. HDFC Savings" icon="form-textbox" />
           <Overline style={{ marginBottom: 8, marginLeft: 2 }}>Kind</Overline>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
@@ -133,8 +151,8 @@ export default function AccountsScreen() {
           <Field label="Statement balance (optional, to check)" value={statement} onChangeText={setStatement} keyboardType="decimal-pad" signed icon="file-document-check-outline" />
           <Btn title="Save" icon="check" onPress={save} />
           {editing && s.accounts[editing.idx] && <Btn title="Delete account" icon="delete-outline" kind="danger" style={{ marginTop: 10 }} onPress={remove} />}
-        </Screen>
-      </Modal>
+        </View>
+      </FormSheet>
     </Screen>
   );
 }

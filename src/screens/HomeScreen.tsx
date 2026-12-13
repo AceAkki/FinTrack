@@ -9,8 +9,7 @@ import { useNav } from '../nav';
 import { useStore } from '../store';
 import { TxRow } from '../txrow';
 import {
-  Badge, BarChart, Btn, Card, Donut, Empty, Gradient, HBars, Icon, IconBtn, Line, Money, MonthBar, MONTHS_LONG, Progress, SectionTitle, Sheet, Sub, T, useTheme,
-} from '../ui';
+  Badge, BarChart, Btn, Card, Donut, Empty, Gradient, HBars, Icon, IconBtn, Line, Money, MonthBar, MONTHS_LONG, Progress, SectionTitle, Sheet, Sub, T, useTheme, FadeIn } from '../ui';
 
 export default function HomeScreen() {
   const s = useStore();
@@ -60,7 +59,7 @@ export default function HomeScreen() {
             <IconBtn icon="cog-outline" onPress={() => nav.push({ name: 'settings' })} color={c.heroText} bg="rgba(255,255,255,0.16)" label="Settings" />
           </View>
           <Sub style={{ color: c.heroSub, fontSize: 13.5, fontWeight: '600' }}>Cash, bank & cards</Sub>
-          <Money value={cash} size={40} weight="800" color={c.heroText} style={{ letterSpacing: -1, marginTop: 2 }} />
+          <Money animate value={cash} size={40} weight="800" color={c.heroText} style={{ letterSpacing: -1, marginTop: 2 }} />
           <Sub style={{ color: c.heroSub, marginTop: 2 }}>Net worth ₹{fmt(nw.total)} with investments and money owed to you</Sub>
           <View style={{ flexDirection: 'row', marginTop: 20 }}>
             <HeroStat icon="arrow-bottom-left" label={'Income · ' + MONTHS[month]} value={earned} tint="#B2F2D6" />
@@ -92,7 +91,7 @@ export default function HomeScreen() {
           </Card>
         </ScrollView>
 
-        <View style={{ paddingHorizontal: 18, paddingTop: 10 }}>
+        <FadeIn delay={140} y={22} duration={460} style={{ paddingHorizontal: 18, paddingTop: 10 }}>
           {/* ---------------- spending donut */}
           <SectionTitle title={'Spending in ' + MONTHS_LONG[month]} action="All entries" onAction={() => nav.setTab('tx')} />
           <Card>
@@ -104,7 +103,7 @@ export default function HomeScreen() {
                   <Donut slices={slices} center={
                     <View style={{ alignItems: 'center' }}>
                       <Sub>Spent</Sub>
-                      <Money value={monthTotal} size={22} weight="800" />
+                      <Money animate value={monthTotal} size={22} weight="800" />
                       <Sub>{top.length} {top.length === 1 ? 'category' : 'categories'}</Sub>
                     </View>
                   } />
@@ -212,7 +211,7 @@ export default function HomeScreen() {
             <Line label="Total" value={'₹' + fmt(nw.total)} bold />
           </Card>
           <Btn kind="ghost" icon="magnify" title="Look at one category" onPress={() => setCat(yearExp[0]?.name ?? s.mains[0]?.name ?? '')} />
-        </View>
+        </FadeIn>
       </ScrollView>
 
       {/* ---------------- category detail */}
