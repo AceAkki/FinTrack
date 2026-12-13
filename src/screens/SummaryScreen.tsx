@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { monthlySummary, yearsIn } from '../calc';
 import { fmt, MONTHS } from '../format';
@@ -11,30 +11,137 @@ import { BarChart, Card, Icon, MonthBar, Screen, Seg, SectionTitle, Sub, T, useS
 interface TRow { label: string; cells: number[]; total?: number | null; bold?: boolean; color?: string; head?: boolean }
 const LW = 150, CW = 76, TW = 96;
 
+// function Table({ rows }: { rows: TRow[] }) {
+//   const { c, dark } = useTheme();
+//   const shadow = useShadow();
+//   return (
+//     <View style={{ backgroundColor: c.card, borderRadius: 20, overflow: 'hidden', borderWidth: dark ? StyleSheet.hairlineWidth : 0, borderColor: c.border, ...shadow }}>
+//       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+//         <View>
+//           <View style={{ flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+//             <T size={11.5} weight="800" color={c.sub} style={{ width: LW, paddingHorizontal: 14, paddingVertical: 10 }}> </T>
+//             {MONTHS.map((m) => <T key={m} size={11.5} weight="800" color={c.sub} style={{ width: CW, paddingHorizontal: 8, paddingVertical: 10, textAlign: 'right', textTransform: 'uppercase' }}>{m}</T>)}
+//             <T size={11.5} weight="800" color={c.text} style={{ width: TW, paddingHorizontal: 12, paddingVertical: 10, textAlign: 'right', textTransform: 'uppercase' }}>Year</T>
+//           </View>
+//           {rows.map((r, i) => (
+//             <View key={r.label + i} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: r.head ? c.input : 'transparent', borderBottomWidth: i === rows.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: c.border }}>
+//               <T weight={r.bold || r.head ? '800' : '500'} size={r.head ? 11.5 : 13} numberOfLines={1} color={r.head ? c.sub : r.color} style={{ width: LW, paddingHorizontal: 14, paddingVertical: r.head ? 7 : 10, textTransform: r.head ? 'uppercase' : 'none', letterSpacing: r.head ? 0.6 : 0 }}>{r.label}</T>
+//               {r.head ? null : r.cells.map((v, k) => <T key={k} weight={r.bold ? '700' : '400'} num color={Math.abs(v) < 0.5 ? c.faint : r.color ?? (v < 0 ? c.red : c.text)} size={12.5} style={{ width: CW, paddingHorizontal: 8, textAlign: 'right' }}>{Math.abs(v) < 0.5 ? '–' : fmt(v)}</T>)}
+//               {r.head ? <View style={{ width: CW * 12 + TW }} /> : <T weight="800" num size={12.5} color={r.color ?? c.text} style={{ width: TW, paddingHorizontal: 12, textAlign: 'right' }}>{r.total == null ? '' : fmt(r.total)}</T>}
+//             </View>
+//           ))}
+//         </View>
+//       </ScrollView>
+//     </View>
+//   );
+// }
+
 function Table({ rows }: { rows: TRow[] }) {
   const { c, dark } = useTheme();
   const shadow = useShadow();
+  const { width } = useWindowDimensions();
+  const cardWidth = width - 52;
+
   return (
-    <View style={{ backgroundColor: c.card, borderRadius: 20, overflow: 'hidden', borderWidth: dark ? StyleSheet.hairlineWidth : 0, borderColor: c.border, ...shadow }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View>
-          <View style={{ flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
-            <T size={11.5} weight="800" color={c.sub} style={{ width: LW, paddingHorizontal: 14, paddingVertical: 10 }}> </T>
-            {MONTHS.map((m) => <T key={m} size={11.5} weight="800" color={c.sub} style={{ width: CW, paddingHorizontal: 8, paddingVertical: 10, textAlign: 'right', textTransform: 'uppercase' }}>{m}</T>)}
-            <T size={11.5} weight="800" color={c.text} style={{ width: TW, paddingHorizontal: 12, paddingVertical: 10, textAlign: 'right', textTransform: 'uppercase' }}>Year</T>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={cardWidth + 12}
+      decelerationRate="fast"
+      contentContainerStyle={{ paddingHorizontal: 2, paddingBottom: 4 }}
+    >
+      {MONTHS.map((month, monthIndex) => {
+        const monthRows = rows.filter(
+          (row) => row.head || row.cells[monthIndex] !== undefined
+        );
+
+        return (
+          <View
+            key={month}
+            style={{
+              width: cardWidth,
+              marginRight: 12,
+              backgroundColor: c.card,
+              borderRadius: 18,
+              padding: 16,
+              borderWidth: dark ? StyleSheet.hairlineWidth : 0,
+              borderColor: c.border,
+              ...shadow,
+            }}
+          >
+            <T size={16} weight="800" color={c.text} style={{ marginBottom: 10 }}>
+              {month}
+            </T>
+
+            {monthRows.map((row, index) => {
+              if (row.head) {
+                return (
+                  <T
+                    key={`${row.label}-${index}`}
+                    size={11.5}
+                    weight="800"
+                    color={c.sub}
+                    style={{
+                      marginTop: 10,
+                      marginBottom: 4,
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.6,
+                    }}
+                  >
+                    {row.label}
+                  </T>
+                );
+              }
+
+              const value = row.cells[monthIndex];
+
+              return (
+                <View
+                  key={`${row.label}-${index}`}
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    paddingVertical: 8,
+                    borderBottomWidth:
+                      index === monthRows.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                    borderColor: c.border,
+                  }}
+                >
+                  <View style={{ flex: 1, paddingRight: 12 }}>
+                    <T
+                      size={13}
+                      weight={row.bold ? '700' : '500'}
+                      color={row.color ?? c.text}
+                      numberOfLines={1}
+                    >
+                      {row.label}
+                    </T>
+                    {row.total != null && <Sub>Year: {fmt(row.total)}</Sub>}
+                  </View>
+
+                  <T
+                    size={13}
+                    weight={row.bold ? '700' : '500'}
+                    num
+                    color={
+                      Math.abs(value) < 0.5
+                        ? c.faint
+                        : row.color ?? (value < 0 ? c.red : c.text)
+                    }
+                  >
+                    {Math.abs(value) < 0.5 ? '–' : fmt(value)}
+                  </T>
+                </View>
+              );
+            })}
           </View>
-          {rows.map((r, i) => (
-            <View key={r.label + i} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: r.head ? c.input : 'transparent', borderBottomWidth: i === rows.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: c.border }}>
-              <T weight={r.bold || r.head ? '800' : '500'} size={r.head ? 11.5 : 13} numberOfLines={1} color={r.head ? c.sub : r.color} style={{ width: LW, paddingHorizontal: 14, paddingVertical: r.head ? 7 : 10, textTransform: r.head ? 'uppercase' : 'none', letterSpacing: r.head ? 0.6 : 0 }}>{r.label}</T>
-              {r.head ? null : r.cells.map((v, k) => <T key={k} weight={r.bold ? '700' : '400'} num color={Math.abs(v) < 0.5 ? c.faint : r.color ?? (v < 0 ? c.red : c.text)} size={12.5} style={{ width: CW, paddingHorizontal: 8, textAlign: 'right' }}>{Math.abs(v) < 0.5 ? '–' : fmt(v)}</T>)}
-              {r.head ? <View style={{ width: CW * 12 + TW }} /> : <T weight="800" num size={12.5} color={r.color ?? c.text} style={{ width: TW, paddingHorizontal: 12, textAlign: 'right' }}>{r.total == null ? '' : fmt(r.total)}</T>}
-            </View>
-          ))}
-        </View>
-      </ScrollView>
-    </View>
+        );
+      })}
+    </ScrollView>
   );
 }
+
 
 export default function SummaryScreen() {
   const s = useStore();
@@ -77,7 +184,7 @@ export default function SummaryScreen() {
           ]} />
         </Card>
         <SectionTitle title="Month by month" />
-        <Sub style={{ marginBottom: 10 }}>Opening balance = starting balance (Accounts) + everything earned minus spent and invested before that month. Swipe sideways for all months.</Sub>
+        <Sub style={{ marginBottom: 10 }}>Opening balance = starting balance (Accounts) + everything earned minus spent and invested before that month. Swipe through the cards to compare months.</Sub>
         <Table rows={overview} />
         <View style={{ height: 18 }} />
         <SectionTitle title="By category" />
