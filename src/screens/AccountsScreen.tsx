@@ -113,11 +113,12 @@ export default function AccountsScreen() {
         const isOpen = open === r.name;
         return (
           <Card key={r.name} pad={0} style={{ overflow: 'hidden' }}>
-              <Gradient colors={k.grad} glow="#FFFFFF" style={{ padding: 16, flexDirection: 'row', alignItems: 'center' }}>
-                <Sortable.Handle style={{ paddingRight: 10, paddingVertical: 4 }}>
-                  <Icon name="drag-vertical" size={20} color="rgba(255,255,255,0.75)" />
-                </Sortable.Handle>
-              <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }} onLongPress={() => startEdit(i)} onPress={() => setOpen(isOpen ? null : r.name)}>
+            <Gradient colors={k.grad} glow="#FFFFFF" style={{ padding: 16, flexDirection: 'row', alignItems: 'center' }}>
+              <Sortable.Handle style={{ paddingRight: 10, paddingVertical: 4 }}>
+                <Icon name="drag-vertical" size={20} color="rgba(255,255,255,0.75)" />
+              </Sortable.Handle>
+              <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }} 
+                onLongPress={() => startEdit(i)} onPress={() => setOpen(isOpen ? null : r.name)}>
                 <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}><Icon name={k.icon} size={22} color="#FFFFFF" /></View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <T weight="800" size={15.5} color="#FFFFFF" numberOfLines={1}>{r.name}</T>
@@ -125,7 +126,7 @@ export default function AccountsScreen() {
                 </View>
                 <Money value={r.balance} size={18} weight="800" color="#FFFFFF" dec={2} />
               </Pressable>
-              </Gradient>
+            </Gradient>
             {(r.difference != null || isOpen) && (
               <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
                 {r.difference != null && (
