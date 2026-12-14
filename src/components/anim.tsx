@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon as UIIcon } from '../ui';
 import { AccessibilityInfo, Animated, Easing, LayoutAnimation, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -96,8 +96,19 @@ export function SlideLayer({ leaving, onLeft, from = 'right', hidden, children }
   const p = useRef(new Animated.Value(0)).current;
   const done = useRef(onLeft); done.current = onLeft;
   useEffect(() => { run(p, 1, Animated.timing(p, { toValue: 1, duration: 300, easing: EASE_OUT, useNativeDriver: true })); }, [p]);
+  const wasLeaving = useRef(false);
   useEffect(() => {
-    if (leaving) run(p, 0, Animated.timing(p, { toValue: 0, duration: 220, easing: EASE_IN, useNativeDriver: true }), (finished) => { if (finished) done.current?.(); });
+    if (leaving) {
+      wasLeaving.current = true;
+      run(p, 0, Animated.timing(p, { toValue: 0, duration: 220, easing: EASE_IN, useNativeDriver: true }), (finished) => { if (finished) done.current?.(); });
+    } else if (wasLeaving.current) {
+      // the user opened another screen before this one finished closing; the layer now holds the new
+      // screen, so slide it in again instead of leaving it half faded
+      wasLeaving.current = false;
+      p.stopAnimation();
+      p.setValue(0);
+      run(p, 1, Animated.timing(p, { toValue: 1, duration: 300, easing: EASE_OUT, useNativeDriver: true }));
+    }
   }, [leaving, p]);
   const t = from === 'bottom'
     ? { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [70, 0] }) }
@@ -108,8 +119,11 @@ export function SlideLayer({ leaving, onLeft, from = 'right', hidden, children }
 /** One of the main tabs: hidden when not active, fades and rises in each time it becomes active. */
 export function TabLayer({ active, children }: { active: boolean; children?: React.ReactNode }) {
   const p = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!active) return;
+  // Reset while hidden and animate before paint: otherwise a tab you come back to shows fully for a
+  // frame, then blinks out and fades in.
+  useLayoutEffect(() => {
+    p.stopAnimation();
+    if (!active) { p.setValue(0); return; }
     p.setValue(0);
     run(p, 1, Animated.timing(p, { toValue: 1, duration: 260, easing: EASE_OUT, useNativeDriver: true }));
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -127,16 +141,17 @@ export function TabLayer({ active, children }: { active: boolean; children?: Rea
 export function SwapIn({ k, children, style }: { k: number; children?: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const p = useRef(new Animated.Value(1)).current;
   const prev = useRef(k);
-  const [dir, setDir] = useState(1);
-  useEffect(() => {
+  const dir = useRef(1);
+  if (prev.current !== k) dir.current = k > prev.current ? 1 : -1;
+  // a layout effect runs before the new month is painted, so it never flashes in fully first
+  useLayoutEffect(() => {
     if (prev.current === k) return;
-    setDir(k > prev.current ? 1 : -1);
     prev.current = k;
     p.setValue(0);
     run(p, 1, Animated.timing(p, { toValue: 1, duration: 260, easing: EASE_OUT, useNativeDriver: true }));
   }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Animated.View style={[style, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }), transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [dir * 32, 0] }) }] }]}>
+    <Animated.View style={[style, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }), transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 32, 0] }) }] }]}>
       {children}
     </Animated.View>
   );
@@ -150,8 +165,11 @@ export function useSweep(key: string, duration = 750): number {
     const id = v.addListener(({ value }) => setShown(value));
     return () => v.removeListener(id);
   }, [v]);
-  useEffect(() => {
+  // before paint: new numbers start from an empty ring instead of showing the full ring for a frame
+  useLayoutEffect(() => {
+    v.stopAnimation();
     v.setValue(0);
+    if (!reduced) setShown(0);
     run(v, 1, Animated.timing(v, { toValue: 1, duration, easing: Easing.out(Easing.quad), useNativeDriver: false }));
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return shown;

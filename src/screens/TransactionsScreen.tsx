@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { myAmount, owed, yearsIn } from '../calc';
@@ -99,6 +99,12 @@ export default function TransactionsScreen() {
     </View>
   );
 
+  // Rows cascade in only when the list is first shown or its period / filters change. Rows that are drawn
+  // later while scrolling appear at once, so they never pop in late under the finger.
+  const listKey = [period, year, month, type, cat, acct, q, onlyOwed].join('|');
+  const shownAt = useRef(0);
+  const lastKey = useRef('');
+  if (lastKey.current !== listKey) { lastKey.current = listKey; shownAt.current = Date.now(); }
   return (
     <Screen scroll={false} title="Entries">
       <View style={{ paddingHorizontal: 18, flexDirection: 'row', marginBottom: 12 }}>
@@ -115,7 +121,7 @@ export default function TransactionsScreen() {
         renderItem={({ item: t, index, section }) => {
           const first = index === 0, last = index === section.data.length - 1;
           return (
-            <FadeIn delay={stagger(index)} y={10} duration={300}><View style={{ marginHorizontal: 18, backgroundColor: c.card, overflow: 'hidden', borderTopLeftRadius: first ? 20 : 0, borderTopRightRadius: first ? 20 : 0, borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0, borderLeftWidth: dark ? StyleSheet.hairlineWidth : 0, borderRightWidth: dark ? StyleSheet.hairlineWidth : 0, borderTopWidth: dark && first ? StyleSheet.hairlineWidth : 0, borderBottomWidth: dark && last ? StyleSheet.hairlineWidth : 0, borderColor: c.border }}>
+            <RowIn index={index} since={shownAt.current}><View style={{ marginHorizontal: 18, backgroundColor: c.card, overflow: 'hidden', borderTopLeftRadius: first ? 20 : 0, borderTopRightRadius: first ? 20 : 0, borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0, borderLeftWidth: dark ? StyleSheet.hairlineWidth : 0, borderRightWidth: dark ? StyleSheet.hairlineWidth : 0, borderTopWidth: dark && first ? StyleSheet.hairlineWidth : 0, borderBottomWidth: dark && last ? StyleSheet.hairlineWidth : 0, borderColor: c.border }}>
               <SwipeRow onEdit={() => nav.push({ name: 'add', id: t.id })} onDelete={() => { void deleteEntry(t); }}>
                 <View style={{ backgroundColor: c.card, paddingHorizontal: 14 }}>
                   <TxRow t={t} last={last}
@@ -123,7 +129,7 @@ export default function TransactionsScreen() {
                     onLongPress={() => confirm('Delete entry?', (t.description || label(t.main)) + ' · ₹' + t.amount, () => { void deleteEntry(t); })} />
                 </View>
               </SwipeRow>
-            </View></FadeIn>
+            </View></RowIn>
           );
         }}
         ListEmptyComponent={
@@ -163,4 +169,11 @@ function SumPill({ label: lab, value, color, icon }: { label: string; value: num
       </View>
     </View>
   );
+}
+
+/** First-screenful rows fade in one after another; any row drawn later just appears. */
+function RowIn({ index, since, children }: { index: number; since: number; children?: React.ReactNode }) {
+  const fresh = useRef(Date.now() - since < 600).current;
+  if (!fresh) return <>{children}</>;
+  return <FadeIn delay={stagger(index)} y={10} duration={300}>{children}</FadeIn>;
 }

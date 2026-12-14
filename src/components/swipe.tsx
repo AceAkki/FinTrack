@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Reanimated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { thud } from '../haptics';
@@ -11,13 +11,16 @@ function Panel({ progress, color, icon, text }: { progress: SharedValue<number>;
     opacity: Math.min(1, progress.value * 1.6),
     transform: [{ scale: reduced ? 1 : 0.6 + 0.4 * Math.min(1, progress.value) }],
   }));
+  // The panel sits behind the row. Until the swipe library has measured the row (and while the row
+  // fades in on first load) it would show through as a blue / red edge, so it only exists while a swipe is under way.
+  const shown = useAnimatedStyle(() => ({ opacity: progress.value > 0.001 ? 1 : 0 }));
   return (
-    <View style={{ width: 92, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+    <Reanimated.View style={[{ width: 92, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }, shown]}>
       <Reanimated.View style={[{ alignItems: 'center' }, st]}>
         <Icon name={icon} size={24} color="#FFFFFF" />
         <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800', marginTop: 3 }}>{text}</Text>
       </Reanimated.View>
-    </View>
+    </Reanimated.View>
   );
 }
 
