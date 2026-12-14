@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, type TextProps, TextInput as RNTextInput, useColorScheme, View,
   type StyleProp, type TextStyle, type ViewStyle,
@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { PopIn, PressableScale, useCountUp, useGrow, useSweep } from './components/anim';
+import { PopIn, PressableScale, reduceMotion, useCountUp, useReveal, useSweep } from './components/anim';
+import Reanimated, { Easing as REasing, useAnimatedProps, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { DatePickerSheet } from './components/datepicker';
 import { SearchInput } from './components/inputs';
 import { Sheet } from './components/sheet';
@@ -434,7 +435,14 @@ export function Donut({ slices, size = 168, thickness = 22, center }: { slices: 
   const total = slices.reduce((a, s) => a + Math.max(0, s.value), 0);
   const gap = slices.length > 1 ? 3 : 0;
   // the ring draws itself clockwise; it redraws when the numbers change (another month)
-  const swept = useSweep(slices.map((s) => s.name + ':' + Math.round(s.value)).join('|')) * circ;
+  // The sweep runs on the UI thread (Reanimated), so drawing the ring never waits on the JS thread.
+  const sweep = useSharedValue(reduceMotion() ? 1 : 0);
+  const sweepKey = slices.map((s) => s.name + ':' + Math.round(s.value)).join('|');
+  useLayoutEffect(() => {
+    if (reduceMotion()) { sweep.value = 1; return; }
+    sweep.value = 0;
+    sweep.value = withTiming(1, { duration: 750, easing: REasing.out(REasing.quad) });
+  }, [sweepKey]); // eslint-disable-line react-hooks/exhaustive-deps
   let acc = 0;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -443,17 +451,25 @@ export function Donut({ slices, size = 168, thickness = 22, center }: { slices: 
         {total > 0 && slices.map((s) => {
           const len = (Math.max(0, s.value) / total) * circ;
           const full = Math.max(1.5, len - gap);
-          const dash = Math.min(full, Math.max(0, swept - acc));
           const start = acc;
           acc += len;
-          if (dash <= 0.1) return null;
-          return <Circle key={s.name} cx={size / 2} cy={size / 2} r={r} stroke={s.color} strokeWidth={thickness} fill="none" strokeLinecap="butt"
-            strokeDasharray={`${dash} ${circ - dash}`} strokeDashoffset={-start} transform={`rotate(-90 ${size / 2} ${size / 2})`} />;
+          return <Arc key={s.name} sweep={sweep} start={start} full={full} circ={circ} cx={size / 2} r={r} stroke={s.color} thickness={thickness} />;
         })}
       </Svg>
       <PopIn>{center}</PopIn>
     </View>
   );
+}
+
+const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
+/** One slice of the donut: its visible length follows the shared sweep value (0 to 1 around the whole ring). */
+function Arc({ sweep, start, full, circ, cx, r, stroke, thickness }: { sweep: SharedValue<number>; start: number; full: number; circ: number; cx: number; r: number; stroke: string; thickness: number }) {
+  const props = useAnimatedProps(() => {
+    const dash = Math.min(full, Math.max(0, sweep.value * circ - start));
+    return { strokeDasharray: [dash, circ - dash] };
+  });
+  return <AnimatedCircle animatedProps={props} cx={cx} cy={cx} r={r} stroke={stroke} strokeWidth={thickness} fill="none" strokeLinecap="butt"
+    strokeDasharray={[0, circ]} strokeDashoffset={-start} transform={`rotate(-90 ${cx} ${cx})`} />;
 }
 
 export interface Series { name: string; color: string; values: number[] }
@@ -535,13 +551,13 @@ export function Progress({ value, color, height = 9 }: { value: number; color: s
 
 /** Bar fill that grows from empty to `pct` (0 to 100) of its parent. */
 function GrowFill({ pct, color, height }: { pct: number; color: string; height: number }) {
-  const v = useGrow(Math.min(100, Math.max(0, pct)));
-  return <Animated.View style={{ height, width: v.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }), backgroundColor: color, borderRadius: height / 2 }} />;
+  const v = useReveal(Math.round(pct * 10));
+  return <Animated.View style={{ height, width: Math.min(100, Math.max(0, pct)) + '%', backgroundColor: color, borderRadius: height / 2, transformOrigin: 'left center', transform: [{ scaleX: v }] }} />;
 }
 /** Vertical bar that grows up to height `h`. */
 function GrowBar({ h, w, color, opacity, delay }: { h: number; w: number; color: string; opacity: number; delay: number }) {
-  const v = useGrow(h, delay);
-  return <Animated.View style={{ width: w, marginHorizontal: 1, height: v, backgroundColor: color, opacity, borderRadius: w / 2 }} />;
+  const v = useReveal(Math.round(h), delay);
+  return <Animated.View style={{ width: w, marginHorizontal: 1, height: h, backgroundColor: color, opacity, borderRadius: w / 2, transformOrigin: 'center bottom', transform: [{ scaleY: v }] }} />;
 }
 
 /* ================================================================== re-exports */

@@ -122,7 +122,7 @@ export default function TransactionsScreen() {
           const first = index === 0, last = index === section.data.length - 1;
           return (
             <RowIn index={index} since={shownAt.current}><View style={{ marginHorizontal: 18, backgroundColor: c.card, overflow: 'hidden', borderTopLeftRadius: first ? 20 : 0, borderTopRightRadius: first ? 20 : 0, borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0, borderLeftWidth: dark ? StyleSheet.hairlineWidth : 0, borderRightWidth: dark ? StyleSheet.hairlineWidth : 0, borderTopWidth: dark && first ? StyleSheet.hairlineWidth : 0, borderBottomWidth: dark && last ? StyleSheet.hairlineWidth : 0, borderColor: c.border }}>
-              <SwipeRow onEdit={() => nav.push({ name: 'add', id: t.id })} onDelete={() => { void deleteEntry(t); }}>
+              <SwipeRow onEdit={() => nav.push({ name: 'add', id: t.id })} onDelete={() => confirm('Delete entry?', (t.description || label(t.main)) + ' · ₹' + t.amount, () => { void deleteEntry(t); })}>
                 <View style={{ backgroundColor: c.card, paddingHorizontal: 14 }}>
                   <TxRow t={t} last={last}
                     onPress={() => nav.push({ name: 'add', id: t.id })}

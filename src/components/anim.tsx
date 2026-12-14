@@ -175,6 +175,18 @@ export function useSweep(key: string, duration = 750): number {
   return shown;
 }
 
+/** 0 → 1 on the phone's UI thread (transform only, so no layout work per frame). Restarts from 0 whenever `key` changes: bars regrow, fills refill. */
+export function useReveal(key: unknown, delay = 0, duration = 650): Animated.Value {
+  const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  // before paint, so new bars never show at full size for a frame first
+  useLayoutEffect(() => {
+    v.stopAnimation();
+    v.setValue(0);
+    run(v, 1, Animated.timing(v, { toValue: 1, duration, delay, easing: EASE_OUT, useNativeDriver: true }));
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return v;
+}
+
 /** A quick side-to-side shake, for a field the user must fix. Returns the style and the trigger. */
 export function useShake() {
   const x = useRef(new Animated.Value(0)).current;
