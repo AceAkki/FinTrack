@@ -1,0 +1,105 @@
+import { Platform } from 'react-native';
+import { fmtAmt } from './format';
+import type { Recurring } from './types';
+
+/* Local reminders: "Rent due tomorrow" for recurring entries, and a daily "Log today's spending?" nudge.
+   They are scheduled ahead with the phone's own alarm clock, so they appear even if the app is closed; the
+   app re-plans them whenever the relevant data changes and each time it opens. */
+
+const PREFIX = 'ft-';
+const CHANNEL = 'reminders';
+
+export interface ReminderPlan { id: string; title: string; body: string; at: Date }
+export interface PlanInput {
+  recurring: Recurring[];
+  meta: Record<string, string>;
+  doneIds: number[]; // recurring items already added this month
+  hasEntryToday: boolean;
+  now: Date;
+}
+
+const p2 = (n: number) => (n < 10 ? '0' + n : '' + n);
+const ymd = (d: Date) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+
+/** Per-item "days before" choice, kept as JSON in settings: { "<recurring id>": 0..3 }. Missing = off. */
+export function parseRemind(meta: Record<string, string>): Record<string, number> {
+  try {
+    const j = JSON.parse(meta.remind || '{}');
+    const out: Record<string, number> = {};
+    for (const k of Object.keys(j)) if (typeof j[k] === 'number' && j[k] >= 0 && j[k] <= 7) out[k] = j[k];
+    return out;
+  } catch { return {}; }
+}
+export const nudgeTime = (meta: Record<string, string>): { h: number; m: number } => {
+  const mm = /^(\d{1,2}):(\d{2})$/.exec(meta.nudgeTime || '21:00');
+  const h = mm ? Math.min(23, +mm[1]) : 21, m = mm ? Math.min(59, +mm[2]) : 0;
+  return { h, m };
+};
+
+/** Which reminders should exist right now. Pure, so it can be tested. */
+export function planReminders(i: PlanInput): ReminderPlan[] {
+  const out: ReminderPlan[] = [];
+  const remind = parseRemind(i.meta);
+  for (const r of i.recurring) {
+    const before = remind[String(r.id)];
+    if (before == null) continue;
+    for (let k = 0; k < 3; k++) {
+      const y = i.now.getFullYear(), m = i.now.getMonth() + k;
+      const dim = new Date(y, m + 1, 0).getDate();
+      const due = new Date(y, m, Math.min(Math.max(1, r.day), dim));
+      if (k === 0 && i.doneIds.includes(r.id) && due <= i.now) continue;
+      if (i.doneIds.includes(r.id) && due.getFullYear() === i.now.getFullYear() && due.getMonth() === i.now.getMonth()) continue;
+      const at = new Date(due.getFullYear(), due.getMonth(), due.getDate() - before, 9, 0, 0);
+      if (at <= i.now) continue;
+      out.push({
+        id: PREFIX + 'due-' + r.id + '-' + ymd(due),
+        title: before === 0 ? r.name + ' is due today' : before === 1 ? r.name + ' is due tomorrow' : r.name + ' is due in ' + before + ' days',
+        body: '₹' + fmtAmt(r.amount) + ' · tap to open FinTrack',
+        at,
+      });
+    }
+  }
+  if (i.meta.nudge === '1') {
+    const { h, m } = nudgeTime(i.meta);
+    for (let d = 0; d < 14; d++) {
+      const at = new Date(i.now.getFullYear(), i.now.getMonth(), i.now.getDate() + d, h, m, 0);
+      if (at <= i.now) continue;
+      if (d === 0 && i.hasEntryToday) continue;
+      out.push({ id: PREFIX + 'nudge-' + ymd(at), title: "Log today's spending?", body: 'A minute now keeps your numbers right.', at });
+    }
+  }
+  return out;
+}
+
+/** Asks for notification permission (call when the user turns a reminder on). Returns whether it is granted. */
+export async function ensureReminderPermission(): Promise<boolean> {
+  try {
+    const N = await import('expo-notifications');
+    if (Platform.OS === 'android') await N.setNotificationChannelAsync(CHANNEL, { name: 'Reminders', importance: N.AndroidImportance.DEFAULT });
+    const perm = await N.getPermissionsAsync();
+    if (perm.granted) return true;
+    if (!perm.canAskAgain) return false;
+    return (await N.requestPermissionsAsync()).granted;
+  } catch { return false; }
+}
+
+/** Replaces every reminder this app scheduled with the current plan. Never throws. */
+export async function syncReminders(i: PlanInput): Promise<void> {
+  try {
+    const N = await import('expo-notifications');
+    const plan = planReminders(i);
+    const old = await N.getAllScheduledNotificationsAsync();
+    for (const n of old) if (n.identifier.startsWith(PREFIX)) await N.cancelScheduledNotificationAsync(n.identifier);
+    if (!plan.length) return;
+    const perm = await N.getPermissionsAsync();
+    if (!perm.granted) return;
+    if (Platform.OS === 'android') await N.setNotificationChannelAsync(CHANNEL, { name: 'Reminders', importance: N.AndroidImportance.DEFAULT });
+    for (const p of plan) {
+      await N.scheduleNotificationAsync({
+        identifier: p.id,
+        content: { title: p.title, body: p.body },
+        trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: p.at, channelId: CHANNEL },
+      });
+    }
+  } catch { /* notifications unavailable: ignore */ }
+}

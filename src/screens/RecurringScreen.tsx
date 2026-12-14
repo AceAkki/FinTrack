@@ -5,8 +5,9 @@ import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
 import type { Recurring } from '../types';
-import { Btn, Card, CatBadge, confirm, Empty, Icon, Screen, Sub, T, useTheme, FadeIn, stagger, toast } from '../ui';
+import { choose, Btn, Card, CatBadge, confirm, Empty, Icon, Screen, Sub, T, useTheme, FadeIn, stagger, toast, notice } from '../ui';
 import { label } from '../catstyle';
+import { ensureReminderPermission, parseRemind } from '../reminders';
 
 export default function RecurringScreen() {
   const s = useStore();
@@ -14,6 +15,21 @@ export default function RecurringScreen() {
   const { c } = useTheme();
   const [editAmount, setEditAmount] = useState<Recurring | null>(null);
   const month = todayYmd().slice(0, 7);
+  const remind = parseRemind(s.meta);
+  const remindText = (d: number | undefined) => (d == null ? 'Remind: off' : d === 0 ? 'Remind: same day' : d === 1 ? 'Remind: 1 day before' : 'Remind: ' + d + ' days before');
+  const setRemind = async (r: Recurring, d: number | null) => {
+    const next = { ...remind };
+    if (d == null) delete next[String(r.id)]; else next[String(r.id)] = d;
+    await s.setMeta('remind', JSON.stringify(next));
+    if (d != null && !(await ensureReminderPermission())) notice('Notifications are off', 'Allow notifications for FinTrack in your phone settings, then the reminder will work.');
+  };
+  const pickRemind = (r: Recurring) => choose('Remind me about ' + r.name, 'A notification at 9 am, on day ' + r.day + ' of each month or before it.', [
+    { text: 'Same day', kind: remind[String(r.id)] === 0 ? 'primary' : 'ghost', onPress: () => { void setRemind(r, 0); } },
+    { text: '1 day before', kind: remind[String(r.id)] === 1 ? 'primary' : 'ghost', onPress: () => { void setRemind(r, 1); } },
+    { text: '2 days before', kind: remind[String(r.id)] === 2 ? 'primary' : 'ghost', onPress: () => { void setRemind(r, 2); } },
+    { text: '3 days before', kind: remind[String(r.id)] === 3 ? 'primary' : 'ghost', onPress: () => { void setRemind(r, 3); } },
+    { text: 'No reminder', kind: 'ghost', onPress: () => { void setRemind(r, null); } },
+  ]);
   const doneThisMonth = (r: Recurring) => s.tx.some((t) => t.date.startsWith(month) && t.main === r.main && t.description === r.description && t.amount === r.amount);
   const addNow = async (r: Recurring) => {
     await s.addTx({ date: todayYmd(), main: r.main, sub: r.sub, description: r.description, amount: r.amount, payment: r.payment, notes: 'Recurring: ' + r.name, share: 0, splitWith: '', repaid: 0, account: r.account, toAccount: r.toAccount });
@@ -41,6 +57,7 @@ export default function RecurringScreen() {
               </View>
             )}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
+              <Btn small kind="ghost" icon={remind[String(r.id)] == null ? 'bell-outline' : 'bell-ring'} title={remindText(remind[String(r.id)])} style={{ marginRight: 8, marginBottom: 8 }} onPress={() => pickRemind(r)} />
               <Btn small icon="plus" title={done ? 'Add again today' : 'Add today'} kind={done ? 'ghost' : 'primary'} style={{ marginRight: 8 }} onPress={() => addNow(r)} />
               <Btn small kind="ghost" icon="pencil-outline" title="Amount" style={{ marginRight: 8 }} onPress={() => setEditAmount(r)} />
               <Btn small kind="danger" icon="trash-can-outline" title="Delete" onPress={() => confirm('Delete recurring entry?', r.name, () => s.removeRecurring(r.id))} />

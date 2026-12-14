@@ -4,6 +4,7 @@ import { DEFAULT_PAYMENT_METHODS } from './defaults';
 import { budgetLines, typeMap, type TypeMap } from './calc';
 import { fmt, MONTHS, todayYmd } from './format';
 import { notify } from './notify';
+import { syncReminders } from './reminders';
 import type { Account, Data, ImportData, Investment, MainCat, NewInvestment, NewRecurring, NewTx, Recurring, Tx } from './types';
 
 function parsePayments(v: string | undefined): string[] {
@@ -66,6 +67,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     reload().then(() => setReady(true));
   }, [reload]);
+
+  // Keep the scheduled reminders (bills due, daily nudge) in step with the data; re-planned only when something they depend on changes.
+  const remindSig = useMemo(() => {
+    const today = todayYmd(), month = today.slice(0, 7);
+    const done = data.recurring.filter((r) => data.tx.some((t) => t.date.startsWith(month) && t.main === r.main && t.description === r.description && t.amount === r.amount)).map((r) => r.id);
+    return JSON.stringify({ rec: data.recurring.map((r) => [r.id, r.name, r.amount, r.day]), remind: data.meta.remind || '', nudge: data.meta.nudge || '', time: data.meta.nudgeTime || '', today, hasToday: data.tx.some((t) => t.date === today), done });
+  }, [data.recurring, data.tx, data.meta.remind, data.meta.nudge, data.meta.nudgeTime]);
+  useEffect(() => {
+    if (!ready) return;
+    const j = JSON.parse(remindSig) as { hasToday: boolean; done: number[] };
+    void syncReminders({ recurring: data.recurring, meta: data.meta, doneIds: j.done, hasEntryToday: j.hasToday, now: new Date() });
+  }, [ready, remindSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const alertIfNeeded = useCallback(async (t: NewTx, before: Data, after: Data) => {
     if (after.meta.alerts === '0') return;

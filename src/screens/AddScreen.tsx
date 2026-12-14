@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { checkTx } from '../calc';
 import { useDeleteEntry } from '../undo';
+import { QuickChips } from '../components/quickchips';
 import { catStyle, kindStyle, label } from '../catstyle';
 import { fmtAmt, num, todayYmd, ymd } from '../format';
 import { useNav } from '../nav';
@@ -153,6 +154,15 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 30 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ marginTop: 8 }}><Seg options={TX_TYPES} value={type} onChange={pickType} colors={typeColors} /></View>
+
+        {!editing && !preset && (
+          <QuickChips where="add" style={{ marginTop: 6 }} onPick={(r) => {
+            const ty = s.tm.get(r.main);
+            if (ty) setType(ty);
+            setMain(r.main); setSub(r.sub); setDesc(r.description); setAmount(String(r.amount));
+            setPayment(r.payment); setAccount(r.account); setToAccount(r.toAccount);
+          }} />
+        )}
 
         {/* ---------- amount */}
         <View style={{ alignItems: 'center', paddingVertical: 22 }}>

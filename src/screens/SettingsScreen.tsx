@@ -4,7 +4,9 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
-import { Badge, Btn, Card, Chip, confirm, DateField, Gradient, Row, Screen, Sub, T, useTheme, notice, Toggle } from '../ui';
+import { Badge, Btn, Card, Chip, confirm, DateField, Gradient, Row, Screen, Seg, Sub, T, useTheme, notice, Toggle } from '../ui';
+import { chipsSetting, type ChipsWhere } from '../components/quickchips';
+import { ensureReminderPermission } from '../reminders';
 
 export default function SettingsScreen() {
   const s = useStore();
@@ -19,6 +21,10 @@ export default function SettingsScreen() {
     if (level === LocalAuthentication.SecurityLevel.NONE) { notice('Not available', 'Set up a fingerprint, face or screen lock in your phone settings first.'); return; }
     const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Confirm to turn on app lock' });
     if (r.success) await s.setMeta('lock', '1');
+  };
+  const toggleNudge = async (on: boolean) => {
+    await s.setMeta('nudge', on ? '1' : '0');
+    if (on && !(await ensureReminderPermission())) notice('Notifications are off', 'Allow notifications for FinTrack in your phone settings, then the nudge will work.');
   };
   const savePayments = (list: string[]) => s.setMeta('payments', JSON.stringify(list));
 
@@ -52,6 +58,36 @@ export default function SettingsScreen() {
           right={<Toggle value={s.meta.lock === '1'} onValueChange={toggleLock} />} />
         <Row last left={<Badge icon="bell-ring" color="#F59F00" size={38} />} title="Budget alerts" sub="At 80% and when a category goes over"
           right={<Toggle value={s.meta.alerts !== '0'} onValueChange={(v) => s.setMeta('alerts', v ? '1' : '0')} />} />
+      </Card>
+
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+          <Badge icon="flash-outline" color="#7048E8" size={38} />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <T weight="700" size={15}>Quick add</T>
+            <Sub>Your saved Recurring entries as one-tap chips</Sub>
+          </View>
+        </View>
+        <View style={{ marginTop: 10 }}>
+          <Seg<ChipsWhere> options={['off', 'add', 'home', 'both']} value={chipsSetting(s.meta.chips)} onChange={(v) => s.setMeta('chips', v)} labels={{ off: 'Off', add: 'Add screen', home: 'Home', both: 'Both' }} />
+        </View>
+        <Sub style={{ marginTop: 8 }}>On Home a tap adds the entry for today. On the Add screen a tap fills the form and you press Save.</Sub>
+      </Card>
+
+      <Card pad={6} style={{ paddingHorizontal: 14 }}>
+        <Row last={s.meta.nudge !== '1'} left={<Badge icon="bell-badge-outline" color="#E8590C" size={38} />} title="Daily nudge" sub="“Log today's spending?” if you have not added an entry"
+          right={<Toggle value={s.meta.nudge === '1'} onValueChange={toggleNudge} />} />
+        {s.meta.nudge === '1' && (
+          <View style={{ paddingBottom: 12 }}>
+            <Sub style={{ marginBottom: 6 }}>Remind me at</Sub>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {([['18:00', '6 PM'], ['19:00', '7 PM'], ['20:00', '8 PM'], ['21:00', '9 PM'], ['22:00', '10 PM']] as const).map(([v, l]) => (
+                <Chip key={v} label={l} active={(s.meta.nudgeTime || '21:00') === v} onPress={() => s.setMeta('nudgeTime', v)} />
+              ))}
+            </View>
+          </View>
+        )}
+        <Sub style={{ paddingBottom: 12 }}>Bill reminders are set on each entry under More → Recurring.</Sub>
       </Card>
 
       <Card>

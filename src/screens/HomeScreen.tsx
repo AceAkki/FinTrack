@@ -8,11 +8,13 @@ import { fmt, MONTHS, pct } from '../format';
 import { useNav } from '../nav';
 import { useStore } from '../store';
 import { TxRow } from '../txrow';
+import { QuickChips, useAddFromRecurring } from '../components/quickchips';
 import {
   Badge, BarChart, Btn, Card, Donut, Empty, Gradient, HBars, Icon, IconBtn, Line, Money, MonthBar, MONTHS_LONG, Progress, SectionTitle, Sheet, Sub, T, useTheme, FadeIn, SwapIn, stagger } from '../ui';
 
 export default function HomeScreen() {
   const s = useStore();
+  const addFromRecurring = useAddFromRecurring();
   const nav = useNav();
   const { c, dark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -92,6 +94,8 @@ export default function HomeScreen() {
             <T size={12.5} weight="700" color={c.primary} style={{ marginTop: 6 }}>Accounts</T>
           </Card>
         </ScrollView>
+
+        <QuickChips where="home" onPick={(r) => { void addFromRecurring(r); }} style={{ paddingHorizontal: 20, paddingTop: 4 }} />
 
         <FadeIn delay={140} y={22} duration={460} style={{ paddingHorizontal: 18, paddingTop: 10 }}>
         <SwapIn k={year * 12 + month}>
