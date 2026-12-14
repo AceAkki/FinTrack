@@ -5,7 +5,7 @@ import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
 import type { Recurring } from '../types';
-import { Btn, Card, CatBadge, confirm, Empty, Icon, Screen, Sub, T, useTheme } from '../ui';
+import { Btn, Card, CatBadge, confirm, Empty, Icon, Screen, Sub, T, useTheme, FadeIn, stagger, toast } from '../ui';
 import { label } from '../catstyle';
 
 export default function RecurringScreen() {
@@ -17,14 +17,15 @@ export default function RecurringScreen() {
   const doneThisMonth = (r: Recurring) => s.tx.some((t) => t.date.startsWith(month) && t.main === r.main && t.description === r.description && t.amount === r.amount);
   const addNow = async (r: Recurring) => {
     await s.addTx({ date: todayYmd(), main: r.main, sub: r.sub, description: r.description, amount: r.amount, payment: r.payment, notes: 'Recurring: ' + r.name, share: 0, splitWith: '', repaid: 0, account: r.account, toAccount: r.toAccount });
+    toast('Added · ' + r.name);
   };
   return (
     <Screen title="Recurring entries" onBack={nav.pop}>
       {s.recurring.length === 0 && <Card><Empty icon="repeat" title="Nothing recurring yet" text={'When you add an entry, tap "Save as recurring" for salary, rent, SIPs or subscriptions. Then add it here each month in one tap.'} /></Card>}
-      {s.recurring.map((r) => {
+      {s.recurring.map((r, idx) => {
         const done = doneThisMonth(r);
         return (
-          <Card key={r.id} pad={16}>
+          <FadeIn key={r.id} delay={stagger(idx)} y={10} duration={320}><Card pad={16}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <CatBadge name={r.main} type={s.tm.get(r.main)} size={42} />
               <View style={{ flex: 1, marginLeft: 12 }}>
@@ -44,7 +45,7 @@ export default function RecurringScreen() {
               <Btn small kind="ghost" icon="pencil-outline" title="Amount" style={{ marginRight: 8 }} onPress={() => setEditAmount(r)} />
               <Btn small kind="danger" icon="trash-can-outline" title="Delete" onPress={() => confirm('Delete recurring entry?', r.name, () => s.removeRecurring(r.id))} />
             </View>
-          </Card>
+          </Card></FadeIn>
         );
       })}
       <PromptModal visible={editAmount != null} title={'New amount - ' + (editAmount?.name ?? '')} keyboard="decimal-pad" initial={editAmount ? String(editAmount.amount) : ''} onCancel={() => setEditAmount(null)}

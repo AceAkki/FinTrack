@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { Animated, Easing, Pressable, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { Gradient, Icon, T, useTheme } from '../ui';
+import { Gradient, Icon, reduceMotion, T, useTheme } from '../ui';
 
 /**
  * Asks for fingerprint / face / phone screen lock. If the phone has no way to authenticate any more
@@ -28,10 +28,21 @@ export default function LockScreen({ onUnlock, onUnavailable }: { onUnlock: () =
     }
   }, [onUnlock, onUnavailable]);
   useEffect(() => { go(); }, [go]);
+  const ring = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduceMotion()) return;
+    const loop = Animated.loop(Animated.timing(ring, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [ring]);
   return (
     <Gradient colors={c.hero} glow={c.glow} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 }}>
-      <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', marginBottom: 22 }}>
-        <Icon name="fingerprint" size={46} color="#FFFFFF" />
+      <View style={{ width: 84, height: 84, alignItems: 'center', justifyContent: 'center', marginBottom: 22 }}>
+        {/* a soft ring that breathes out from the fingerprint, inviting a touch */}
+        <Animated.View style={{ position: 'absolute', width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(255,255,255,0.22)', opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.6] }) }] }} />
+        <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="fingerprint" size={46} color="#FFFFFF" />
+        </View>
       </View>
       <T weight="800" size={24} color="#FFFFFF" style={{ marginBottom: 6 }}>Expense Tracker</T>
       <T color="rgba(255,255,255,0.78)" style={{ marginBottom: 30 }}>Locked · unlock to see your money</T>

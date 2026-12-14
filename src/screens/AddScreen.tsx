@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { checkTx } from '../calc';
@@ -9,7 +9,7 @@ import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
 import { TX_TYPES, type NewTx, type TxType } from '../types';
-import { Badge, Btn, Card, CatBadge, Chip, confirm, DateField, Field, Icon, IconBtn, Overline, Select, Seg, Sub, T, TYPE_COLOR, useTheme, NO_OUTLINE, TextInput, notice, Toggle, AmountInput } from '../ui';
+import { Badge, Btn, Card, CatBadge, Chip, confirm, DateField, Field, Icon, IconBtn, Overline, Select, Seg, Sub, T, TYPE_COLOR, useTheme, NO_OUTLINE, TextInput, notice, Toggle, AmountInput, toast, useShake, Pop, PressableScale, FadeIn, animateLayout } from '../ui';
 
 
 export default function AddScreen({ id, preset }: { id?: number; preset?: Partial<NewTx> }) {
@@ -18,6 +18,8 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
   const { c, dark } = useTheme();
   const insets = useSafeAreaInsets();
   const [allCats, setAllCats] = useState(false);
+  const amtShake = useShake();
+  const catShake = useShake();
   const editing = id != null ? s.tx.find((t) => t.id === id) : undefined;
   const init: Partial<NewTx> = editing ?? preset ?? {};
   const initType = (init.main && s.tm.get(init.main)) || 'Expense';
@@ -74,8 +76,8 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
 
   const build = (): NewTx | null => {
     const a = num(amount);
-    if (!main) { notice('Pick a category', 'Choose the main category first.'); return null; }
-    if (!(a > 0)) { notice('Amount needed', 'Enter an amount above zero.'); return null; }
+    if (!main) { catShake.shake(); toast('Pick a category first', 'alert-circle'); return null; }
+    if (!(a > 0)) { amtShake.shake(); toast('Enter an amount above zero', 'alert-circle'); return null; }
     const sh = type === 'Transfer' || !split ? 0 : num(share);
     if (sh > a) { notice('Check the split', "Others' share cannot be more than the amount."); return null; }
     return {
@@ -104,6 +106,7 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
       savingRef.current = false;
       setSaving(false);
     }
+    toast(editing ? 'Changes saved' : 'Saved · ₹' + fmtAmt(t.amount) + ' ' + label(t.main));
     if (another && !editing) {
       setAmount(''); setDesc(''); setNotes(''); setShare(''); setRepaid(''); setSplit(false);
     } else nav.pop();
@@ -140,7 +143,7 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: insets.top + 10, paddingBottom: 6 }}>
         <IconBtn icon="close" onPress={nav.pop} label="Close" />
         <T weight="800" size={17} style={{ flex: 1, textAlign: 'center' }}>{editing ? 'Edit entry' : 'New ' + type.toLowerCase()}</T>
-        {editing ? <IconBtn icon="delete-outline" color={c.red} onPress={() => confirm('Delete entry?', (editing.description || label(editing.main)) + ' · ₹' + editing.amount, async () => { await s.removeTx(editing.id); nav.pop(); })} label="Delete" /> : <View style={{ width: 40 }} />}
+        {editing ? <IconBtn icon="delete-outline" color={c.red} onPress={() => confirm('Delete entry?', (editing.description || label(editing.main)) + ' · ₹' + editing.amount, async () => { await s.removeTx(editing.id); toast('Entry deleted', 'trash-can-outline'); nav.pop(); })} label="Delete" /> : <View style={{ width: 40 }} />}
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 30 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -148,31 +151,32 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
 
         {/* ---------- amount */}
         <View style={{ alignItems: 'center', paddingVertical: 22 }}>
-          <AmountInput value={amount} onChangeText={setAmount} color={tColor} autoFocus={!editing && !preset} />
+          <Animated.View style={amtShake.style}><AmountInput value={amount} onChangeText={setAmount} color={tColor} autoFocus={!editing && !preset} /></Animated.View>
           {split && num(share) > 0 && num(amount) > 0 && <Sub style={{ marginTop: 4 }}>Your share ₹{fmtAmt(num(amount) - num(share))}</Sub>}
         </View>
 
         {/* ---------- category grid */}
+        <Animated.View style={catShake.style}>
         <Card pad={14}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
             <Overline style={{ flex: 1 }}>Category</Overline>
-            {mainsOfType.length > 8 && <Pressable onPress={() => setAllCats(!allCats)} hitSlop={8}><T size={13} weight="700" color={c.primary}>{allCats ? 'Show less' : 'All ' + mainsOfType.length}</T></Pressable>}
+            {mainsOfType.length > 8 && <Pressable onPress={() => { animateLayout(); setAllCats(!allCats); }} hitSlop={8}><T size={13} weight="700" color={c.primary}>{allCats ? 'Show less' : 'All ' + mainsOfType.length}</T></Pressable>}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
             {shownCats.map((m) => {
               const on = m === main;
               const st = catStyle(m, type);
               return (
-                <Pressable key={m} onPress={() => { setMain(m); setSub(''); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ width: '25%', padding: 4 }}>
+                <PressableScale key={m} scaleTo={0.92} onPress={() => { setMain(m); setSub(''); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ width: '25%', padding: 4 }}>
                   <View style={{ alignItems: 'center', paddingVertical: 10, borderRadius: 16, backgroundColor: on ? st.color + '1F' : 'transparent', borderWidth: 1.5, borderColor: on ? st.color : 'transparent' }}>
-                    <Badge icon={st.icon} color={st.color} size={40} />
+                    <Pop on={on}><Badge icon={st.icon} color={st.color} size={40} /></Pop>
                     <T size={11.5} weight={on ? '800' : '600'} numberOfLines={1} style={{ marginTop: 6, maxWidth: '92%' }} color={on ? c.text : c.sub}>{label(m)}</T>
                   </View>
-                </Pressable>
+                </PressableScale>
               );
             })}
             {!allCats && mainsOfType.length > 8 && (
-              <Pressable onPress={() => setAllCats(true)} style={{ width: '25%', padding: 4 }}>
+              <Pressable onPress={() => { animateLayout(); setAllCats(true); }} style={{ width: '25%', padding: 4 }}>
                 <View style={{ alignItems: 'center', paddingVertical: 10 }}>
                   <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.input, alignItems: 'center', justifyContent: 'center' }}><Icon name="dots-horizontal" size={22} color={c.sub} /></View>
                   <T size={11.5} weight="600" color={c.sub} style={{ marginTop: 6 }}>More</T>
@@ -181,14 +185,15 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
             )}
           </View>
           {main !== '' && subs.length > 0 && (
-            <View style={{ marginTop: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+            <FadeIn key={main} y={8} duration={260} style={{ marginTop: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
               <Overline style={{ marginBottom: 8 }}>{label(main)} · sub category</Overline>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 {subs.map((x) => <Chip key={x} label={x} active={x === sub} color={catStyle(main, type).color} onPress={() => setSub(x === sub ? '' : x)} />)}
               </ScrollView>
-            </View>
+            </FadeIn>
           )}
         </Card>
+        </Animated.View>
 
         {/* ---------- details */}
         <Card pad={14}>

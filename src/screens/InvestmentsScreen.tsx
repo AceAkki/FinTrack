@@ -6,7 +6,7 @@ import { fmt, num, pct, prettyDate, todayYmd } from '../format';
 import { useNav } from '../nav';
 import { useStore } from '../store';
 import type { Investment } from '../types';
-import { Badge, Btn, Card, confirm, DateField, Empty, Field, Gradient, IconBtn, Line, Money, Screen, Select, Sub, T, useTheme, notice, FormSheet } from '../ui';
+import { Badge, Btn, Card, confirm, DateField, Empty, Field, Gradient, IconBtn, Line, Money, Screen, Select, Sub, T, useTheme, notice, FormSheet, FadeIn, stagger } from '../ui';
 
 export default function InvestmentsScreen() {
   const s = useStore();
@@ -47,11 +47,11 @@ export default function InvestmentsScreen() {
         </View>
       </Gradient>
       {rows.length === 0 && <Card><Empty icon="chart-line" title="No investments yet" text="Add your FDs, mutual funds, stocks or PPF to see what they're earning." /></Card>}
-      {rows.map((r) => {
+      {rows.map((r, idx) => {
         const st = catStyle(r.inv.category || 'Investment', 'Investment');
         const g = r.gain ?? 0;
         return (
-          <Card key={r.inv.id} onPress={() => open(r.inv)} pad={16}>
+          <FadeIn key={r.inv.id} delay={stagger(idx)} y={10} duration={320}><Card onPress={() => open(r.inv)} pad={16}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Badge icon={st.icon} color={st.color} size={42} />
               <View style={{ flex: 1, marginLeft: 12 }}>
@@ -68,7 +68,7 @@ export default function InvestmentsScreen() {
             <Line label="Received (interest / dividends)" value={'₹' + fmt(r.received)} />
             <Line label={'Current value' + (r.inv.valueDate ? ' (' + prettyDate(r.inv.valueDate) + ')' : '')} value={r.inv.currentValue == null ? 'not entered' : '₹' + fmt(r.inv.currentValue)} />
             {r.annualised != null && <Line label="Per year (rough)" value={pct(r.annualised)} />}
-          </Card>
+          </Card></FadeIn>
         );
       })}
       <Sub>Money you put in: add an Investment entry with the same name in Description. Interest, dividends or maturity you receive: an Income entry with the same Description. The yearly return shows after 90 days and is only rough for SIPs.</Sub>

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { PopIn, PressableScale, useCountUp, useGrow } from './components/anim';
+import { PopIn, PressableScale, useCountUp, useGrow, useSweep } from './components/anim';
 import { DatePickerSheet } from './components/datepicker';
 import { SearchInput } from './components/inputs';
 import { Sheet } from './components/sheet';
@@ -433,22 +433,26 @@ export function Donut({ slices, size = 168, thickness = 22, center }: { slices: 
   const circ = 2 * Math.PI * r;
   const total = slices.reduce((a, s) => a + Math.max(0, s.value), 0);
   const gap = slices.length > 1 ? 3 : 0;
+  // the ring draws itself clockwise; it redraws when the numbers change (another month)
+  const swept = useSweep(slices.map((s) => s.name + ':' + Math.round(s.value)).join('|')) * circ;
   let acc = 0;
   return (
-    <PopIn style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.input} strokeWidth={thickness} fill="none" />
         {total > 0 && slices.map((s) => {
           const len = (Math.max(0, s.value) / total) * circ;
-          const dash = Math.max(1.5, len - gap);
-          const el = <Circle key={s.name} cx={size / 2} cy={size / 2} r={r} stroke={s.color} strokeWidth={thickness} fill="none" strokeLinecap="butt"
-            strokeDasharray={`${dash} ${circ - dash}`} strokeDashoffset={-acc} transform={`rotate(-90 ${size / 2} ${size / 2})`} />;
+          const full = Math.max(1.5, len - gap);
+          const dash = Math.min(full, Math.max(0, swept - acc));
+          const start = acc;
           acc += len;
-          return el;
+          if (dash <= 0.1) return null;
+          return <Circle key={s.name} cx={size / 2} cy={size / 2} r={r} stroke={s.color} strokeWidth={thickness} fill="none" strokeLinecap="butt"
+            strokeDasharray={`${dash} ${circ - dash}`} strokeDashoffset={-start} transform={`rotate(-90 ${size / 2} ${size / 2})`} />;
         })}
       </Svg>
-      {center}
-    </PopIn>
+      <PopIn>{center}</PopIn>
+    </View>
   );
 }
 
@@ -547,4 +551,5 @@ export { confirm, notice, choose, DialogFrame, DialogHost } from './components/d
 export { DatePickerSheet } from './components/datepicker';
 export { Toggle } from './components/toggle';
 export { SearchInput, AmountInput } from './components/inputs';
-export { PressableScale, FadeIn, PopIn, stagger, animateLayout } from './components/anim';
+export { PressableScale, FadeIn, PopIn, stagger, animateLayout, SwapIn, useSweep, useShake, Pop, reduceMotion } from './components/anim';
+export { toast, ToastHost } from './components/toast';

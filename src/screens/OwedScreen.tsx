@@ -6,7 +6,7 @@ import { useNav } from '../nav';
 import { useStore } from '../store';
 import { dayLabel } from '../txrow';
 import type { Tx } from '../types';
-import { Badge, Card, CatBadge, Empty, label, Money, Row, Screen, Sub, T, useTheme } from '../ui';
+import { Badge, Card, CatBadge, Empty, label, Money, Row, Screen, Sub, T, useTheme, FadeIn, stagger } from '../ui';
 
 interface Item { t: Tx; o: number; why: string }
 interface Group { who: string; total: number; items: Item[] }
@@ -44,8 +44,8 @@ export default function OwedScreen() {
         <Sub style={{ marginTop: 8 }}>Tap an entry to edit it, for example to record what has been paid back. A split bill counts its share minus Repaid, money lent counts the full amount minus Repaid, and money received back reduces it.</Sub>
       </Card>
       {groups.length === 0 && <Empty icon="check-circle-outline" title="Nobody owes you" text="Entries with an Others' Share, or Lent to Someone, show up here until they are paid back." />}
-      {groups.map((g) => (
-        <Card key={g.who} pad={6} style={{ paddingHorizontal: 14 }}>
+      {groups.map((g, idx) => (
+        <FadeIn key={g.who} delay={stagger(idx)} y={10} duration={320}><Card pad={6} style={{ paddingHorizontal: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
             <Badge icon="account" color={c.amber} size={36} />
             <View style={{ flex: 1, marginLeft: 12 }}>
@@ -61,7 +61,7 @@ export default function OwedScreen() {
               sub={<View><Sub numberOfLines={1} style={{ marginTop: 2 }}>{dayLabel(t.date)} · {label(t.main)}{t.sub ? ' · ' + t.sub : ''}</Sub><Sub numberOfLines={1} style={{ color: c.amber, fontWeight: '600' }}>{why}</Sub></View>}
               right={<Money value={o} size={15} color={o > 0 ? c.amber : c.green} />} />
           ))}
-        </Card>
+        </Card></FadeIn>
       ))}
     </Screen>
   );

@@ -6,7 +6,7 @@ import { fmt, MONTHS, num, pct } from '../format';
 import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
-import { Badge, Card, CatBadge, Donut, Empty, Icon, Money, MonthBar, Progress, Screen, Select, Seg, Sub, T, useTheme } from '../ui';
+import { Badge, Card, CatBadge, Donut, Empty, Icon, Money, MonthBar, Progress, Screen, Select, Seg, Sub, T, useTheme, FadeIn, stagger } from '../ui';
 
 export default function BudgetScreen() {
   const s = useStore();
@@ -48,11 +48,11 @@ export default function BudgetScreen() {
         </Card>
       )}
 
-      {sorted.map((l) => {
+      {sorted.map((l, idx) => {
         const st = catStyle(l.category, 'Expense');
         const col = colorOf(l.status);
         return (
-          <Card key={l.category} onPress={() => setEdit(l.category)} pad={14}>
+          <FadeIn key={l.category} delay={stagger(idx)} y={10} duration={320}><Card onPress={() => setEdit(l.category)} pad={14}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Badge icon={st.icon} color={st.color} size={42} />
               <View style={{ flex: 1, marginLeft: 12 }}>
@@ -69,7 +69,7 @@ export default function BudgetScreen() {
             </View>
             <Progress value={l.used ?? 0} color={col} />
             <Sub>Year to date ₹{fmt(l.ytdSpent)} of ₹{fmt(l.ytdBudget)}</Sub>
-          </Card>
+          </Card></FadeIn>
         );
       })}
 

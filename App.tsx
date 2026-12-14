@@ -5,8 +5,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { NavCtx, type Route, type Tab } from './src/nav';
 import { StoreProvider, useStore } from './src/store';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
-import { DialogHost, Gradient, Icon, notice, PressableScale, ThemeProvider, useShadow, useTheme, Text } from './src/ui';
-import { EASE_IN, EASE_OUT, SlideLayer, TabLayer } from './src/components/anim';
+import { DialogHost, ToastHost, Gradient, Icon, notice, PressableScale, ThemeProvider, useShadow, useTheme, Text } from './src/ui';
+import { EASE_IN, EASE_OUT, reduceMotion, SlideLayer, TabLayer } from './src/components/anim';
 import AccountsScreen from './src/screens/AccountsScreen';
 import AddScreen from './src/screens/AddScreen';
 import BudgetScreen from './src/screens/BudgetScreen';
@@ -128,7 +128,7 @@ function Root() {
   const barHidden = stack.length > 0 && !leaving;
   return (
     <NavCtx.Provider value={{ push, pop, tab, setTab: (t) => { setStack([]); setLeaving(false); setTab(t); } }}>
-      <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <View style={{ flex: 1, backgroundColor: c.bg, overflow: 'hidden' }}>
         <StatusBar style={dark ? 'light' : 'dark'} />
         {ALL_TABS.filter((k) => k === tab || visited.includes(k)).map((k) => (
           <TabLayer key={k} active={k === tab}>{tabBody(k)}</TabLayer>
@@ -139,6 +139,7 @@ function Root() {
             {routeBody(r, i)}
           </SlideLayer>
         ))}
+        <ToastHost />
         <DialogHost />
         {/* The lock covers the screens instead of replacing them, so a half-filled form survives a lock.
             It is a Modal so it also covers any dialog that was open. */}
@@ -157,6 +158,7 @@ function TabBar({ hidden, tab, setTab, onAdd }: { hidden: boolean; tab: Tab; set
   const insets = useSafeAreaInsets();
   const p = useRef(new Animated.Value(hidden ? 1 : 0)).current;
   useEffect(() => {
+    if (reduceMotion()) { p.setValue(hidden ? 1 : 0); return; }
     Animated.timing(p, { toValue: hidden ? 1 : 0, duration: hidden ? 200 : 280, easing: hidden ? EASE_IN : EASE_OUT, useNativeDriver: true }).start();
   }, [hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -187,7 +189,7 @@ function TabIcon({ on, name }: { on: boolean; name: string }) {
   const { c } = useTheme();
   const sc = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    if (!on) return;
+    if (!on || reduceMotion()) return;
     sc.setValue(0.7);
     Animated.spring(sc, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 14 }).start();
   }, [on]); // eslint-disable-line react-hooks/exhaustive-deps

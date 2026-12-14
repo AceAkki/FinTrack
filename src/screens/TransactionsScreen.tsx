@@ -7,7 +7,7 @@ import { useNav } from '../nav';
 import { useStore } from '../store';
 import { DayHeader, TxRow } from '../txrow';
 import type { Tx, TxType } from '../types';
-import { animateLayout, Badge, Btn, CatBadge, Chip, confirm, Empty, FadeIn, Icon, IconBtn, Money, MonthBar, stagger, Screen, SearchInput, Select, Sheet, Sub, T, TYPE_COLOR, useShadow, useTheme } from '../ui';
+import { animateLayout, Badge, Btn, CatBadge, Chip, confirm, Empty, FadeIn, Icon, IconBtn, Money, MonthBar, stagger, Screen, SearchInput, Select, Sheet, Sub, T, TYPE_COLOR, useShadow, useTheme, toast } from '../ui';
 
 type Period = 'month' | 'year' | 'all';
 const TYPE_ICON: Record<TxType, string> = { Expense: 'arrow-top-right', Income: 'arrow-bottom-left', Investment: 'chart-line', Transfer: 'swap-horizontal' };
@@ -115,7 +115,7 @@ export default function TransactionsScreen() {
             <FadeIn delay={stagger(index)} y={10} duration={300}><View style={{ marginHorizontal: 18, backgroundColor: c.card, paddingHorizontal: 14, borderTopLeftRadius: first ? 20 : 0, borderTopRightRadius: first ? 20 : 0, borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0, borderLeftWidth: dark ? StyleSheet.hairlineWidth : 0, borderRightWidth: dark ? StyleSheet.hairlineWidth : 0, borderTopWidth: dark && first ? StyleSheet.hairlineWidth : 0, borderBottomWidth: dark && last ? StyleSheet.hairlineWidth : 0, borderColor: c.border }}>
               <TxRow t={t} last={last}
                 onPress={() => nav.push({ name: 'add', id: t.id })}
-                onLongPress={() => confirm('Delete entry?', (t.description || label(t.main)) + ' · ₹' + t.amount, () => { animateLayout(); s.removeTx(t.id); })} />
+                onLongPress={() => confirm('Delete entry?', (t.description || label(t.main)) + ' · ₹' + t.amount, () => { animateLayout(); s.removeTx(t.id); toast('Entry deleted', 'trash-can-outline'); })} />
             </View></FadeIn>
           );
         }}

@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { useNav, type Route } from '../nav';
 import { useStore } from '../store';
-import { Badge, Card, Icon, Row, Screen, Sub, T, useTheme } from '../ui';
+import { Badge, Card, FadeIn, Icon, Row, Screen, stagger, Sub, T, useTheme } from '../ui';
 
 const GROUPS: { title: string; items: { route: Route; title: string; sub: string; icon: string; color: string }[] }[] = [
   {
@@ -30,8 +30,8 @@ export default function MoreScreen() {
   const { c } = useTheme();
   return (
     <Screen title="More">
-      {GROUPS.map((g) => (
-        <View key={g.title}>
+      {GROUPS.map((g, idx) => (
+        <FadeIn key={g.title} delay={stagger(idx, 70)} y={10} duration={320}>
           <T weight="800" size={13} color={c.sub} style={{ marginLeft: 6, marginBottom: 8, marginTop: 4, letterSpacing: 0.6, textTransform: 'uppercase' }}>{g.title}</T>
           <Card pad={6} style={{ paddingHorizontal: 14 }}>
             {g.items.map((i, k) => (
@@ -41,7 +41,7 @@ export default function MoreScreen() {
                 right={<Icon name="chevron-right" size={22} color={c.faint} />} />
             ))}
           </Card>
-        </View>
+        </FadeIn>
       ))}
       <View style={{ alignItems: 'center', marginTop: 6 }}>
         <Sub>{s.tx.length} entries · stored only on this phone</Sub>

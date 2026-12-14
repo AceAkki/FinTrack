@@ -5,7 +5,7 @@ import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
 import { TX_TYPES, type TxType } from '../types';
-import { Btn, Card, CatBadge, confirm, Field, Icon, Screen, Seg, Sub, T, TYPE_COLOR, useTheme, notice } from '../ui';
+import { Btn, Card, CatBadge, confirm, Field, Icon, Screen, Seg, Sub, T, TYPE_COLOR, useTheme, notice, animateLayout } from '../ui';
 
 type Ask = { title: string; initial: string; onOk: (v: string) => void } | null;
 
@@ -44,7 +44,7 @@ export default function CategoriesScreen() {
             <T weight="800" size={13} color={TYPE_COLOR(c, ty)} style={{ marginLeft: 6, marginTop: 8, marginBottom: 8, letterSpacing: 0.6 }}>{ty.toUpperCase()} · {list.length}</T>
             {list.map((m) => (
               <Card key={m.name} pad={12}>
-                <Pressable onPress={() => setOpen(open === m.name ? null : m.name)} accessibilityRole="button" accessibilityState={{ expanded: open === m.name }} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Pressable onPress={() => { animateLayout(); setOpen(open === m.name ? null : m.name); }} accessibilityRole="button" accessibilityState={{ expanded: open === m.name }} style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <CatBadge name={m.name} type={m.type} size={40} />
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <T weight="700" size={15}>{label(m.name)}</T>

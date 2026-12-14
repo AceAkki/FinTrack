@@ -9,7 +9,7 @@ import { useNav } from '../nav';
 import { useStore } from '../store';
 import { TxRow } from '../txrow';
 import {
-  Badge, BarChart, Btn, Card, Donut, Empty, Gradient, HBars, Icon, IconBtn, Line, Money, MonthBar, MONTHS_LONG, Progress, SectionTitle, Sheet, Sub, T, useTheme, FadeIn } from '../ui';
+  Badge, BarChart, Btn, Card, Donut, Empty, Gradient, HBars, Icon, IconBtn, Line, Money, MonthBar, MONTHS_LONG, Progress, SectionTitle, Sheet, Sub, T, useTheme, FadeIn, SwapIn, stagger } from '../ui';
 
 export default function HomeScreen() {
   const s = useStore();
@@ -73,7 +73,8 @@ export default function HomeScreen() {
           {accts.map((a, i) => {
             const k = kindStyle(a.kind);
             return (
-              <Gradient key={a.name} colors={k.grad} glow="#FFFFFF" style={{ width: 168, height: 104, borderRadius: 22, padding: 14, marginRight: 12, justifyContent: 'space-between' }}>
+              <FadeIn key={a.name} delay={80 + stagger(i, 60)} y={0} duration={380}>
+              <Gradient colors={k.grad} glow="#FFFFFF" style={{ width: 168, height: 104, borderRadius: 22, padding: 14, marginRight: 12, justifyContent: 'space-between' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}><Icon name={k.icon} size={17} color="#FFFFFF" /></View>
                   {i === 0 && <T size={10.5} weight="800" color="rgba(255,255,255,0.85)" style={{ marginLeft: 'auto', letterSpacing: 0.6 }}>DEFAULT</T>}
@@ -83,6 +84,7 @@ export default function HomeScreen() {
                   <Money value={a.balance} size={18} weight="800" color="#FFFFFF" />
                 </View>
               </Gradient>
+              </FadeIn>
             );
           })}
           <Card onPress={() => nav.push({ name: 'accounts' })} pad={14} style={{ width: 104, height: 104, marginBottom: 0, alignItems: 'center', justifyContent: 'center' }}>
@@ -92,6 +94,7 @@ export default function HomeScreen() {
         </ScrollView>
 
         <FadeIn delay={140} y={22} duration={460} style={{ paddingHorizontal: 18, paddingTop: 10 }}>
+        <SwapIn k={year * 12 + month}>
           {/* ---------------- spending donut */}
           <SectionTitle title={'Spending in ' + MONTHS_LONG[month]} action="All entries" onAction={() => nav.setTab('tx')} />
           <Card>
@@ -211,6 +214,7 @@ export default function HomeScreen() {
             <Line label="Total" value={'₹' + fmt(nw.total)} bold />
           </Card>
           <Btn kind="ghost" icon="magnify" title="Look at one category" onPress={() => setCat(yearExp[0]?.name ?? s.mains[0]?.name ?? '')} />
+        </SwapIn>
         </FadeIn>
       </ScrollView>
 
@@ -245,7 +249,7 @@ function HeroStat({ icon, label: lab, value, tint }: { icon: string; label: stri
       </View>
       <View style={{ flex: 1 }}>
         <T size={11.5} weight="600" color="rgba(255,255,255,0.8)" numberOfLines={1}>{lab}</T>
-        <Money value={value} size={16} weight="800" color="#FFFFFF" />
+        <Money animate value={value} size={16} weight="800" color="#FFFFFF" />
       </View>
     </View>
   );
