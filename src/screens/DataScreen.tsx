@@ -6,7 +6,7 @@ import { useNav } from '../nav';
 import { useStore } from '../store';
 import { buildWorkbook, parseWorkbook } from '../xlsx';
 import type { ImportData } from '../types';
-import { backupToImport } from '../backup';
+import { backupJson, backupToImport } from '../backup';
 import { Btn, Card, confirm, Screen, Sub, T, useTheme, Badge, notice, choose } from '../ui';
 
 export default function DataScreen() {
@@ -38,8 +38,9 @@ export default function DataScreen() {
     await shareFile('Expense_Tracker_' + todayYmd() + '.xlsx', b64, 'base64', XLSX_MIME);
   });
   const backup = () => run(async () => {
-    const json = JSON.stringify({ app: 'expense-tracker', version: 1, tx: s.tx, mains: s.mains, accounts: s.accounts, investments: s.investments, budgets: s.budgets, recurring: s.recurring, meta: s.meta });
+    const json = backupJson(s);
     await shareFile('Expense_Tracker_backup_' + todayYmd() + '.json', json, 'utf8', 'application/json');
+    await s.setMeta('lastBackup', todayYmd());
   });
   const restore = () => run(async () => {
     const text = await pickText();

@@ -40,3 +40,24 @@ export function backupToImport(j: any): ImportData {
   if (j.meta && typeof j.meta === 'object') for (const [k, v] of Object.entries(j.meta)) meta[k] = s(v);
   return { tx, mains, accounts, investments, budgets, recurring, meta, startDate: meta.startDate || null };
 }
+
+/** The backup file's text (what "Save a backup" and auto-backup both write). */
+export function backupJson(d: { tx: unknown; mains: unknown; accounts: unknown; investments: unknown; budgets: unknown; recurring: unknown; meta: unknown }): string {
+  return JSON.stringify({ app: 'expense-tracker', version: 1, tx: d.tx, mains: d.mains, accounts: d.accounts, investments: d.investments, budgets: d.budgets, recurring: d.recurring, meta: d.meta });
+}
+
+export const BACKUP_DEFAULT_DAYS = 7;
+export const backupDays = (meta: Record<string, string>): number => {
+  const n = Math.round(Number(meta.backupDays));
+  return n >= 1 && n <= 30 ? n : BACKUP_DEFAULT_DAYS;
+};
+const dayNo = (ymd: string) => { const [y, m, d] = ymd.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
+/** Is a backup due? Counted from the last backup, or from the day the reminder / auto-backup was turned on. */
+export function backupStatus(meta: Record<string, string>, today: string): { due: boolean; since: string; daysSince: number; dueOn: string } {
+  const since = meta.lastBackup || meta.backupSince || today;
+  const days = backupDays(meta);
+  const daysSince = Math.max(0, dayNo(today) - dayNo(since));
+  const dd = new Date((dayNo(since) + days) * 86400000);
+  const dueOn = dd.getUTCFullYear() + '-' + String(dd.getUTCMonth() + 1).padStart(2, '0') + '-' + String(dd.getUTCDate()).padStart(2, '0');
+  return { due: daysSince >= days, since, daysSince, dueOn };
+}

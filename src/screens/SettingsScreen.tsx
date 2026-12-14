@@ -7,6 +7,10 @@ import { useStore } from '../store';
 import { Badge, Btn, Card, Chip, confirm, DateField, Gradient, Row, Screen, Seg, Sub, T, useTheme, notice, Toggle } from '../ui';
 import { chipsSetting, type ChipsWhere } from '../components/quickchips';
 import { ensureReminderPermission } from '../reminders';
+import { NumberWheel } from '../components/numberwheel';
+import { backupDays } from '../backup';
+import { folderName, pickBackupFolder } from '../autobackup';
+import { todayYmd } from '../format';
 
 export default function SettingsScreen() {
   const s = useStore();
@@ -26,6 +30,35 @@ export default function SettingsScreen() {
     await s.setMeta('nudge', on ? '1' : '0');
     if (on && !(await ensureReminderPermission())) notice('Notifications are off', 'Allow notifications for FinTrack in your phone settings, then the nudge will work.');
   };
+  const startBackupClock = async () => {
+    if (!s.meta.backupSince && !s.meta.lastBackup) await s.setMeta('backupSince', todayYmd());
+    if (!s.meta.backupDays) await s.setMeta('backupDays', '7');
+  };
+  const toggleBackupRemind = async (on: boolean) => {
+    await s.setMeta('backupRemind', on ? '1' : '0');
+    if (!on) return;
+    await startBackupClock();
+    if (!(await ensureReminderPermission())) notice('Notifications are off', 'Allow notifications for FinTrack in your phone settings. The reminder also shows on the Home screen.');
+  };
+  const chooseFolderAndBackup = async (): Promise<boolean> => {
+    const f = await pickBackupFolder();
+    if (!f) return false;
+    await s.setMeta('autoBackupDir', f.uri);
+    await s.setMeta('autoBackupError', '');
+    return true;
+  };
+  const firstAutoBackup = async () => {
+    const ok = await s.autoBackup(true);
+    notice(ok ? 'Backup saved' : 'Could not save the backup', ok ? 'A backup file is now in your chosen folder. A new one is saved when the number of days below has passed.' : 'FinTrack could not write to that folder. Choose the folder again.');
+  };
+  const toggleAuto = async (on: boolean) => {
+    if (!on) { await s.setMeta('autoBackup', '0'); return; }
+    if (!s.meta.autoBackupDir && !(await chooseFolderAndBackup())) return;
+    await s.setMeta('autoBackup', '1');
+    await startBackupClock();
+    await firstAutoBackup();
+  };
+  const changeFolder = async () => { if (await chooseFolderAndBackup()) await firstAutoBackup(); };
   const savePayments = (list: string[]) => s.setMeta('payments', JSON.stringify(list));
 
   return (
@@ -88,6 +121,24 @@ export default function SettingsScreen() {
           </View>
         )}
         <Sub style={{ paddingBottom: 12 }}>Bill reminders are set on each entry under More → Recurring.</Sub>
+      </Card>
+
+      <Card pad={6} style={{ paddingHorizontal: 14 }}>
+        <Row left={<Badge icon="cloud-upload-outline" color="#1C7ED6" size={38} />} title="Backup reminder" sub={s.meta.backupRemind === '1' ? 'Every ' + backupDays(s.meta) + ' days' : 'Remind me to save a backup'}
+          right={<Toggle value={s.meta.backupRemind === '1'} onValueChange={toggleBackupRemind} />} />
+        <Row last={s.meta.backupRemind !== '1' && s.meta.autoBackup !== '1'} left={<Badge icon="folder-sync-outline" color="#0CA678" size={38} />} title="Auto-backup"
+          sub={s.meta.autoBackup === '1' && s.meta.autoBackupDir ? 'Saves into ' + folderName(s.meta.autoBackupDir) : 'Saves a file into a folder you choose'}
+          right={<Toggle value={s.meta.autoBackup === '1'} onValueChange={toggleAuto} />} />
+        {(s.meta.backupRemind === '1' || s.meta.autoBackup === '1') && (
+          <View style={{ paddingBottom: 12 }}>
+            <Sub style={{ textAlign: 'center', marginTop: 4 }}>How often (used for both)</Sub>
+            <NumberWheel value={backupDays(s.meta)} onChange={(n) => s.setMeta('backupDays', String(n))} />
+            <Sub style={{ textAlign: 'center', marginTop: 4 }}>{s.meta.lastBackup ? 'Last backup: ' + s.meta.lastBackup : 'No backup saved yet'}</Sub>
+            {s.meta.autoBackup === '1' && !!s.meta.autoBackupError && <T size={13} weight="600" color={c.red} style={{ textAlign: 'center', marginTop: 6 }}>Auto-backup failed: {s.meta.autoBackupError}</T>}
+            {s.meta.autoBackup === '1' && <Btn small kind="ghost" icon="folder-outline" title="Change folder" onPress={changeFolder} style={{ marginTop: 10, alignSelf: 'center' }} />}
+            <Sub style={{ textAlign: 'center', marginTop: 8 }}>Auto-backup runs when you open the app. It keeps the 5 newest files.</Sub>
+          </View>
+        )}
       </Card>
 
       <Card>

@@ -5,6 +5,9 @@ import { budgetLines, typeMap, type TypeMap } from './calc';
 import { fmt, MONTHS, todayYmd } from './format';
 import { notify } from './notify';
 import { syncReminders } from './reminders';
+import { backupJson, backupStatus } from './backup';
+import { writeAutoBackup } from './autobackup';
+import { AppState } from 'react-native';
 import type { Account, Data, ImportData, Investment, MainCat, NewInvestment, NewRecurring, NewTx, Recurring, Tx } from './types';
 
 function parsePayments(v: string | undefined): string[] {
@@ -43,6 +46,8 @@ export interface Store extends Data {
   removeRecurring: (id: number) => Promise<void>;
   importData: (d: ImportData, mode: 'replace' | 'merge') => Promise<number>;
   wipe: () => Promise<void>;
+  /** Writes a backup into the chosen folder if one is due (or always with force). Returns true if it wrote one. */
+  autoBackup: (force?: boolean) => Promise<boolean>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -72,13 +77,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const remindSig = useMemo(() => {
     const today = todayYmd(), month = today.slice(0, 7);
     const done = data.recurring.filter((r) => data.tx.some((t) => t.date.startsWith(month) && t.main === r.main && t.description === r.description && t.amount === r.amount)).map((r) => r.id);
-    return JSON.stringify({ rec: data.recurring.map((r) => [r.id, r.name, r.amount, r.day]), remind: data.meta.remind || '', nudge: data.meta.nudge || '', time: data.meta.nudgeTime || '', today, hasToday: data.tx.some((t) => t.date === today), done });
-  }, [data.recurring, data.tx, data.meta.remind, data.meta.nudge, data.meta.nudgeTime]);
+    return JSON.stringify({ rec: data.recurring.map((r) => [r.id, r.name, r.amount, r.day]), remind: data.meta.remind || '', backup: [data.meta.backupRemind, data.meta.backupDays, data.meta.lastBackup, data.meta.backupSince, data.meta.autoBackup, data.meta.autoBackupDir, data.meta.autoBackupError], nudge: data.meta.nudge || '', time: data.meta.nudgeTime || '', today, hasToday: data.tx.some((t) => t.date === today), done });
+  }, [data.recurring, data.tx, data.meta.remind, data.meta.nudge, data.meta.nudgeTime, data.meta.backupRemind, data.meta.backupDays, data.meta.lastBackup, data.meta.backupSince, data.meta.autoBackup, data.meta.autoBackupDir, data.meta.autoBackupError]);
   useEffect(() => {
     if (!ready) return;
     const j = JSON.parse(remindSig) as { hasToday: boolean; done: number[] };
     void syncReminders({ recurring: data.recurring, meta: data.meta, doneIds: j.done, hasEntryToday: j.hasToday, now: new Date() });
   }, [ready, remindSig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-backup: when the app opens or comes back to the front, write a backup into the chosen folder if one is due.
+  const autoBusy = useRef(false);
+  const autoBackup = useCallback(async (force = false): Promise<boolean> => {
+    const d = ref.current;
+    if (autoBusy.current || d.meta.autoBackup !== '1' || !d.meta.autoBackupDir) return false;
+    const today = todayYmd();
+    if (!force && !backupStatus(d.meta, today).due) return false;
+    autoBusy.current = true;
+    try {
+      await writeAutoBackup(d.meta.autoBackupDir, backupJson(d), today);
+      await db.setMeta('lastBackup', today);
+      await db.setMeta('autoBackupError', '');
+      await reload();
+      return true;
+    } catch (e) {
+      await db.setMeta('autoBackupError', e instanceof Error && e.message ? e.message : 'Could not write to the folder');
+      await reload();
+      return false;
+    } finally { autoBusy.current = false; }
+  }, [reload]);
+  useEffect(() => {
+    if (!ready) return;
+    void autoBackup();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void autoBackup(); });
+    return () => sub.remove();
+  }, [ready, autoBackup]);
 
   const alertIfNeeded = useCallback(async (t: NewTx, before: Data, after: Data) => {
     if (after.meta.alerts === '0') return;
@@ -135,8 +167,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       removeRecurring: async (id) => { await db.deleteRecurring(id); await reload(); },
       importData: async (d, mode) => { const n = await db.importData(d, mode); await reload(); return n; },
       wipe: async () => { await db.wipeAll(); await reload(); },
+      autoBackup,
     };
-  }, [data, ready, reload, alertIfNeeded]);
+  }, [data, ready, reload, alertIfNeeded, autoBackup]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

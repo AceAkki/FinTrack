@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { fmtAmt } from './format';
 import type { Recurring } from './types';
+import { backupStatus } from './backup';
 
 /* Local reminders: "Rent due tomorrow" for recurring entries, and a daily "Log today's spending?" nudge.
    They are scheduled ahead with the phone's own alarm clock, so they appear even if the app is closed; the
@@ -57,6 +58,22 @@ export function planReminders(i: PlanInput): ReminderPlan[] {
         body: '₹' + fmtAmt(r.amount) + ' · tap to open FinTrack',
         at,
       });
+    }
+  }
+  // backup reminder: only when no working auto-backup already covers it
+  const autoOk = i.meta.autoBackup === '1' && !!i.meta.autoBackupDir && !i.meta.autoBackupError;
+  if (i.meta.backupRemind === '1' && !autoOk) {
+    const st = backupStatus(i.meta, ymd(i.now));
+    const [dy, dm, dd] = st.dueOn.split('-').map(Number);
+    const today0 = new Date(i.now.getFullYear(), i.now.getMonth(), i.now.getDate());
+    const first = new Date(dy, dm - 1, dd);
+    const start = first > today0 ? first : today0;
+    for (let k = 0; k < 3; k++) {
+      const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + k, 10, 0, 0);
+      if (day <= i.now) continue;
+      const since = st.since.split('-').map(Number);
+      const n = Math.round((Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) - Date.UTC(since[0], since[1] - 1, since[2])) / 86400000);
+      out.push({ id: PREFIX + 'backup-' + ymd(day), title: 'Time to back up', body: 'It has been ' + n + ' days since your last backup. Tap to open FinTrack.', at: day });
     }
   }
   if (i.meta.nudge === '1') {

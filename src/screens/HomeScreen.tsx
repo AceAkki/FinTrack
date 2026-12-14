@@ -9,6 +9,7 @@ import { useNav } from '../nav';
 import { useStore } from '../store';
 import { TxRow } from '../txrow';
 import { QuickChips, useAddFromRecurring } from '../components/quickchips';
+import { BackupBanner } from '../components/backupbanner';
 import {
   Badge, BarChart, Btn, Card, Donut, Empty, Gradient, HBars, Icon, IconBtn, Line, Money, MonthBar, MONTHS_LONG, Progress, SectionTitle, Sheet, Sub, T, useTheme, FadeIn, SwapIn, stagger } from '../ui';
 
@@ -95,6 +96,7 @@ export default function HomeScreen() {
           </Card>
         </ScrollView>
 
+        <BackupBanner />
         <QuickChips where="home" onPick={(r) => { void addFromRecurring(r); }} style={{ paddingHorizontal: 20, paddingTop: 4 }} />
 
         <FadeIn delay={140} y={22} duration={460} style={{ paddingHorizontal: 18, paddingTop: 10 }}>
