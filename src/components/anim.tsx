@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Icon as UIIcon } from '../ui';
 import { AccessibilityInfo, Animated, Easing, LayoutAnimation, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 /* Shared motion for the whole app. Everything uses React Native's built-in Animated, so no extra package
@@ -14,7 +15,7 @@ AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { reduced = !!v; }).catc
 AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { reduced = !!v; });
 export const reduceMotion = () => reduced;
 /** Run an animation, or jump to its end when reduce-motion is on. */
-function run(v: Animated.Value, to: number, anim: Animated.CompositeAnimation, done?: (finished: boolean) => void) {
+export function run(v: Animated.Value, to: number, anim: Animated.CompositeAnimation, done?: (finished: boolean) => void) {
   if (reduced) { v.setValue(to); done?.(true); return; }
   anim.start(({ finished }) => done?.(finished));
 }
@@ -178,4 +179,48 @@ export function Pop({ on, children, style }: { on: boolean; children?: React.Rea
     Animated.spring(sc, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 14 }).start();
   }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Animated.View style={[style, { transform: [{ scale: sc }] }]}>{children}</Animated.View>;
+}
+
+/** Chevron that turns upside down while `open` is true. */
+export function Chevron({ open, size = 22, color }: { open: boolean; size?: number; color: string }) {
+  const p = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => { run(p, open ? 1 : 0, Animated.timing(p, { toValue: open ? 1 : 0, duration: 200, easing: EASE_OUT, useNativeDriver: true })); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Animated.View style={{ transform: [{ rotate: p.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}><UIIcon name="chevron-down" size={size} color={color} /></Animated.View>;
+}
+
+/** A colour that eases to its new value instead of jumping (the amount when Expense / Income changes). */
+export function useColorEase(color: string) {
+  const from = useRef(color);
+  const to = useRef(color);
+  const p = useRef(new Animated.Value(1)).current;
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (to.current === color) return;
+    from.current = to.current; to.current = color;
+    p.setValue(0); force((n) => n + 1);
+    run(p, 1, Animated.timing(p, { toValue: 1, duration: 260, easing: EASE_OUT, useNativeDriver: false }));
+  }, [color]); // eslint-disable-line react-hooks/exhaustive-deps
+  return p.interpolate({ inputRange: [0, 1], outputRange: [from.current, to.current] });
+}
+
+/** A round check mark that pops in and fades away: the "saved" confirmation. Calls onDone at the end (at once if reduce-motion is on). */
+export function SavedPulse({ color, onDone }: { color: string; onDone?: () => void }) {
+  const p = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduced) { onDone?.(); return; }
+    Animated.sequence([
+      Animated.spring(p, { toValue: 1, useNativeDriver: true, speed: 22, bounciness: 12 }),
+      Animated.delay(120),
+      Animated.timing(p, { toValue: 2, duration: 180, useNativeDriver: true }),
+    ]).start(() => onDone?.());
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (reduced) return null;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: color, alignItems: 'center', justifyContent: 'center',
+        opacity: p.interpolate({ inputRange: [0, 0.4, 1, 2], outputRange: [0, 1, 1, 0] }), transform: [{ scale: p.interpolate({ inputRange: [0, 1, 2], outputRange: [0.4, 1, 1.15] }) }] }}>
+        <UIIcon name="check" size={52} color="#FFFFFF" />
+      </Animated.View>
+    </View>
+  );
 }

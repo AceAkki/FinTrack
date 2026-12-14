@@ -86,6 +86,21 @@ export async function insertTx(t: NewTx): Promise<number> {
   const r = await db.runAsync(`INSERT INTO tx${TX_COLS} VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, txArgs(t));
   return r.lastInsertRowId;
 }
+/** Put a deleted entry back with its old id (used by Undo). */
+export async function restoreTx(t: Tx): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('INSERT OR REPLACE INTO tx(id, date, main, sub, description, amount, payment, notes, share, split_with, repaid, account, to_account) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [t.id, ...txArgs(t)]);
+}
+/** Change only the payment method and/or account of many entries at once, in one transaction. */
+export async function patchTx(patches: { id: number; payment?: string; account?: string }[]): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    for (const p of patches) {
+      if (p.payment != null) await db.runAsync('UPDATE tx SET payment=? WHERE id=?', p.payment, p.id);
+      if (p.account != null) await db.runAsync('UPDATE tx SET account=? WHERE id=?', p.account, p.id);
+    }
+  });
+}
 export async function updateTx(t: Tx): Promise<void> {
   const db = await getDb();
   await db.runAsync('UPDATE tx SET date=?, main=?, sub=?, description=?, amount=?, payment=?, notes=?, share=?, split_with=?, repaid=?, account=?, to_account=? WHERE id=?', [...txArgs(t), t.id]);

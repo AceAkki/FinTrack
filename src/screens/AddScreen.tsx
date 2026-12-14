@@ -3,17 +3,19 @@ import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleS
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { checkTx } from '../calc';
+import { useDeleteEntry } from '../undo';
 import { catStyle, kindStyle, label } from '../catstyle';
 import { fmtAmt, num, todayYmd, ymd } from '../format';
 import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
 import { TX_TYPES, type NewTx, type TxType } from '../types';
-import { Badge, Btn, Card, CatBadge, Chip, confirm, DateField, Field, Icon, IconBtn, Overline, Select, Seg, Sub, T, TYPE_COLOR, useTheme, NO_OUTLINE, TextInput, notice, Toggle, AmountInput, toast, useShake, Pop, PressableScale, FadeIn, animateLayout } from '../ui';
+import { Badge, Btn, Card, CatBadge, Chip, confirm, DateField, Field, Icon, IconBtn, Overline, Select, Seg, Sub, T, TYPE_COLOR, useTheme, NO_OUTLINE, TextInput, notice, Toggle, AmountInput, toast, useShake, Pop, PressableScale, FadeIn, animateLayout, SavedPulse } from '../ui';
 
 
 export default function AddScreen({ id, preset }: { id?: number; preset?: Partial<NewTx> }) {
   const s = useStore();
+  const deleteEntry = useDeleteEntry();
   const nav = useNav();
   const { c, dark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -41,6 +43,8 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
   const [askRecurring, setAskRecurring] = useState(false);
   const [focusDesc, setFocusDesc] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pulse, setPulse] = useState(0); // counts saves: each one shows the check mark
+  const [closing, setClosing] = useState(false);
   const savingRef = useRef(false); // blocks a second tap before the first save has finished
 
   const mainsOfType = useMemo(() => s.mains.filter((m) => m.type === type).map((m) => m.name), [s.mains, type]);
@@ -109,7 +113,8 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
     toast(editing ? 'Changes saved' : 'Saved · ₹' + fmtAmt(t.amount) + ' ' + label(t.main));
     if (another && !editing) {
       setAmount(''); setDesc(''); setNotes(''); setShare(''); setRepaid(''); setSplit(false);
-    } else nav.pop();
+      setPulse((n) => n + 1);
+    } else { setClosing(true); setPulse((n) => n + 1); }
   };
   const saveTemplate = async (name: string) => {
     setAskRecurring(false);
@@ -143,7 +148,7 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: insets.top + 10, paddingBottom: 6 }}>
         <IconBtn icon="close" onPress={nav.pop} label="Close" />
         <T weight="800" size={17} style={{ flex: 1, textAlign: 'center' }}>{editing ? 'Edit entry' : 'New ' + type.toLowerCase()}</T>
-        {editing ? <IconBtn icon="delete-outline" color={c.red} onPress={() => confirm('Delete entry?', (editing.description || label(editing.main)) + ' · ₹' + editing.amount, async () => { await s.removeTx(editing.id); toast('Entry deleted', 'trash-can-outline'); nav.pop(); })} label="Delete" /> : <View style={{ width: 40 }} />}
+        {editing ? <IconBtn icon="delete-outline" color={c.red} onPress={() => confirm('Delete entry?', (editing.description || label(editing.main)) + ' · ₹' + editing.amount, async () => { nav.pop(); await deleteEntry(editing); })} label="Delete" /> : <View style={{ width: 40 }} />}
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 30 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -263,10 +268,11 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
 
       {/* ---------- save bar */}
       <View style={{ flexDirection: 'row', paddingHorizontal: 18, paddingTop: 10, paddingBottom: insets.bottom + 12, backgroundColor: c.bg, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
-        {!editing && <Btn kind="ghost" title="Save + new" onPress={() => save(true)} disabled={saving} style={{ flex: 1, marginRight: 10 }} />}
-        <Btn title={editing ? 'Save changes' : 'Save'} icon="check" onPress={() => save(false)} disabled={saving} style={{ flex: 1.5, backgroundColor: tColor }} />
+        {!editing && <Btn kind="ghost" title="Save + new" onPress={() => save(true)} disabled={saving || closing} style={{ flex: 1, marginRight: 10 }} />}
+        <Btn title={editing ? 'Save changes' : 'Save'} icon="check" onPress={() => save(false)} disabled={saving || closing} style={{ flex: 1.5, backgroundColor: tColor }} />
       </View>
       <PromptModal visible={askRecurring} title="Name this recurring entry" initial={desc} onSubmit={saveTemplate} onCancel={() => setAskRecurring(false)} />
+      {pulse > 0 && <SavedPulse key={pulse} color={tColor} onDone={closing ? nav.pop : undefined} />}
     </KeyboardAvoidingView>
   );
 }

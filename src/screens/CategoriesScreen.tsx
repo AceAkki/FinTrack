@@ -5,7 +5,7 @@ import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
 import { TX_TYPES, type TxType } from '../types';
-import { Btn, Card, CatBadge, confirm, Field, Icon, Screen, Seg, Sub, T, TYPE_COLOR, useTheme, notice, animateLayout } from '../ui';
+import { Btn, Card, CatBadge, confirm, Field, Icon, Screen, Seg, Sub, T, TYPE_COLOR, useTheme, notice, animateLayout, Chevron } from '../ui';
 
 type Ask = { title: string; initial: string; onOk: (v: string) => void } | null;
 
@@ -50,7 +50,7 @@ export default function CategoriesScreen() {
                     <T weight="700" size={15}>{label(m.name)}</T>
                     <Sub numberOfLines={1}>{m.subs.length ? m.subs.join(' · ') : 'No sub categories'}</Sub>
                   </View>
-                  <Icon name={open === m.name ? 'chevron-up' : 'chevron-down'} size={22} color={c.faint} />
+                  <Chevron open={open === m.name} color={c.faint} />
                 </Pressable>
                 {open === m.name && (
                   <View style={{ marginTop: 10, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>

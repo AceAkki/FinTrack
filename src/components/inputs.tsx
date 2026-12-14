@@ -1,7 +1,8 @@
 import React from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, StyleSheet, TextInput as RNTextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useShadow } from '../ui';
-import { Icon, IconBtn, NO_OUTLINE, T, TextInput, useTheme } from '../ui';
+import { Icon, IconBtn, NO_OUTLINE, T, TextInput, useColorEase, useTheme } from '../ui';
+const AnimatedInput = Animated.createAnimatedComponent(RNTextInput);
 
 /** Rounded search box with a magnifier and a clear button. */
 export function SearchInput({ value, onChangeText, placeholder = 'Search', style, flat, autoFocus }: { value: string; onChangeText: (v: string) => void; placeholder?: string; style?: StyleProp<ViewStyle>; flat?: boolean; autoFocus?: boolean }) {
@@ -21,11 +22,12 @@ export function SearchInput({ value, onChangeText, placeholder = 'Search', style
 export function AmountInput({ value, onChangeText, color, autoFocus, symbol = '₹' }: { value: string; onChangeText: (v: string) => void; color?: string; autoFocus?: boolean; symbol?: string }) {
   const { c } = useTheme();
   const col = color ?? c.text;
+  const eased = useColorEase(col);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-      <T weight="700" size={30} color={col} style={{ marginRight: 4, opacity: 0.8 }}>{symbol}</T>
-      <TextInput value={value} onChangeText={onChangeText} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.faint} autoFocus={autoFocus}
-        accessibilityLabel="Amount" style={[NO_OUTLINE, { fontSize: 46, fontWeight: '800', color: col, minWidth: 60, textAlign: 'center', paddingVertical: 0, fontVariant: ['tabular-nums'] }]} />
+      <Animated.Text style={{ marginRight: 4, opacity: 0.8, fontSize: 30, fontWeight: '700', color: eased }}>{symbol}</Animated.Text>
+      <AnimatedInput value={value} onChangeText={onChangeText} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.faint} autoFocus={autoFocus}
+        accessibilityLabel="Amount" style={[NO_OUTLINE, { fontSize: 46, fontWeight: '800', color: eased as never, minWidth: 60, textAlign: 'center', paddingVertical: 0, fontVariant: ['tabular-nums'] }]} />
     </View>
   );
 }

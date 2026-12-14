@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { myAmount, owed, yearsIn } from '../calc';
+import { useDeleteEntry } from '../undo';
+import { SwipeRow } from '../components/swipe';
 import { kindStyle, label } from '../catstyle';
 import { useNav } from '../nav';
 import { useStore } from '../store';
@@ -14,6 +16,7 @@ const TYPE_ICON: Record<TxType, string> = { Expense: 'arrow-top-right', Income: 
 
 export default function TransactionsScreen() {
   const s = useStore();
+  const deleteEntry = useDeleteEntry();
   const nav = useNav();
   const { c, dark } = useTheme();
   const shadow = useShadow();
@@ -112,10 +115,14 @@ export default function TransactionsScreen() {
         renderItem={({ item: t, index, section }) => {
           const first = index === 0, last = index === section.data.length - 1;
           return (
-            <FadeIn delay={stagger(index)} y={10} duration={300}><View style={{ marginHorizontal: 18, backgroundColor: c.card, paddingHorizontal: 14, borderTopLeftRadius: first ? 20 : 0, borderTopRightRadius: first ? 20 : 0, borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0, borderLeftWidth: dark ? StyleSheet.hairlineWidth : 0, borderRightWidth: dark ? StyleSheet.hairlineWidth : 0, borderTopWidth: dark && first ? StyleSheet.hairlineWidth : 0, borderBottomWidth: dark && last ? StyleSheet.hairlineWidth : 0, borderColor: c.border }}>
-              <TxRow t={t} last={last}
-                onPress={() => nav.push({ name: 'add', id: t.id })}
-                onLongPress={() => confirm('Delete entry?', (t.description || label(t.main)) + ' · ₹' + t.amount, () => { animateLayout(); s.removeTx(t.id); toast('Entry deleted', 'trash-can-outline'); })} />
+            <FadeIn delay={stagger(index)} y={10} duration={300}><View style={{ marginHorizontal: 18, backgroundColor: c.card, overflow: 'hidden', borderTopLeftRadius: first ? 20 : 0, borderTopRightRadius: first ? 20 : 0, borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0, borderLeftWidth: dark ? StyleSheet.hairlineWidth : 0, borderRightWidth: dark ? StyleSheet.hairlineWidth : 0, borderTopWidth: dark && first ? StyleSheet.hairlineWidth : 0, borderBottomWidth: dark && last ? StyleSheet.hairlineWidth : 0, borderColor: c.border }}>
+              <SwipeRow onEdit={() => nav.push({ name: 'add', id: t.id })} onDelete={() => { void deleteEntry(t); }}>
+                <View style={{ backgroundColor: c.card, paddingHorizontal: 14 }}>
+                  <TxRow t={t} last={last}
+                    onPress={() => nav.push({ name: 'add', id: t.id })}
+                    onLongPress={() => confirm('Delete entry?', (t.description || label(t.main)) + ' · ₹' + t.amount, () => { void deleteEntry(t); })} />
+                </View>
+              </SwipeRow>
             </View></FadeIn>
           );
         }}

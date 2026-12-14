@@ -28,6 +28,8 @@ export interface Store extends Data {
   addTx: (t: NewTx) => Promise<void>;
   editTx: (t: Tx) => Promise<void>;
   removeTx: (id: number) => Promise<void>;
+  restoreTx: (t: Tx) => Promise<void>;
+  patchTx: (patches: { id: number; payment?: string; account?: string }[]) => Promise<void>;
   setMeta: (k: string, v: string) => Promise<void>;
   setMains: (m: MainCat[]) => Promise<void>;
   renameMain: (o: string, n: string) => Promise<void>;
@@ -97,6 +99,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       editTx: async (t) => { await db.updateTx(t); await reload(); },
       removeTx: async (id) => { await db.deleteTx(id); await reload(); },
+      restoreTx: async (t) => { await db.restoreTx(t); await reload(); },
+      patchTx: async (p) => { await db.patchTx(p); await reload(); },
       setMeta: async (k, v) => { await db.setMeta(k, v); await reload(); },
       setMains: async (m) => { await db.saveCategories(m); await reload(); },
       renameMain: async (o, n) => { await db.renameMain(o, n); await reload(); },

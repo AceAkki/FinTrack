@@ -60,6 +60,11 @@ export default function DataScreen() {
   return (
     <Screen title="Import / Export" onBack={nav.pop}>
       {busy && <ActivityIndicator color={c.primary} style={{ marginBottom: 10 }} />}
+      <Card style={{ marginBottom: 12 }}>
+        <Head icon="bank-outline" color="#1971C2" title="Bank statement" />
+        <Sub style={{ marginBottom: 12 }}>Match a bank statement to your entries, fill in payment methods and list the bank lines that have no entry yet.</Sub>
+        <Btn title="Match a statement" icon="file-search-outline" onPress={() => nav.push({ name: 'statement' })} disabled={busy} />
+      </Card>
       <Card>
         <Head icon="microsoft-excel" color="#2F9E44" title="Excel" />
         <Sub style={{ marginBottom: 12 }}>Import your tracker workbook (Transactions, Categories, Accounts, Investments and Budget sheets). Export gives an .xlsx in the same column order: paste columns A to J into the workbook's Transactions A to J, and Account / To Account into O and P.</Sub>

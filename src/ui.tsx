@@ -551,5 +551,5 @@ export { confirm, notice, choose, DialogFrame, DialogHost } from './components/d
 export { DatePickerSheet } from './components/datepicker';
 export { Toggle } from './components/toggle';
 export { SearchInput, AmountInput } from './components/inputs';
-export { PressableScale, FadeIn, PopIn, stagger, animateLayout, SwapIn, useSweep, useShake, Pop, reduceMotion } from './components/anim';
+export { PressableScale, FadeIn, PopIn, stagger, animateLayout, SwapIn, useSweep, useShake, Pop, reduceMotion, Chevron, SavedPulse, useColorEase } from './components/anim';
 export { toast, ToastHost } from './components/toast';

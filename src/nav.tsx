@@ -6,6 +6,7 @@ export type Route =
   | { name: 'add'; id?: number; preset?: Partial<NewTx> }
   | { name: 'accounts' }
   | { name: 'owed' }
+  | { name: 'statement' }
   | { name: 'investments' }
   | { name: 'categories' }
   | { name: 'recurring' }

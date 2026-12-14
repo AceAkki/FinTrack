@@ -17,11 +17,16 @@ import InvestmentsScreen from './src/screens/InvestmentsScreen';
 import LockScreen from './src/screens/LockScreen';
 import MoreScreen from './src/screens/MoreScreen';
 import OwedScreen from './src/screens/OwedScreen';
+import StatementScreen from './src/screens/StatementScreen';
+import SetupScreen from './src/screens/SetupScreen';
 import RecurringScreen from './src/screens/RecurringScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SummaryScreen from './src/screens/SummaryScreen';
 import TransactionsScreen from './src/screens/TransactionsScreen';
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { ErrorBoundary } from './src/components/errorboundary';
+import { SnackbarHost } from './src/components/snackbar';
+import { tap } from './src/haptics';
 
 /** How long the app may stay in the background before it asks to be unlocked again. */
 const LOCK_AFTER_MS = 30_000;
@@ -107,6 +112,7 @@ function Root() {
     notice('App lock turned off', 'This phone has no fingerprint, face or screen lock set up, so the app cannot be locked. Set one up in your phone settings, then turn App lock on again in Settings.');
   }, [s]);
 
+  const [setupDone, setSetupDone] = useState(false);
   if (!s.ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}><ActivityIndicator color={c.primary} /></View>;
 
   const routeBody = (r: Route, depth: number): React.ReactNode => {
@@ -114,6 +120,7 @@ function Root() {
       case 'add': return <AddScreen key={'add' + (r.id ?? 'new') + depth} id={r.id} preset={r.preset} />;
       case 'accounts': return <AccountsScreen />;
       case 'owed': return <OwedScreen />;
+      case 'statement': return <StatementScreen />;
       case 'investments': return <InvestmentsScreen />;
       case 'categories': return <CategoriesScreen />;
       case 'recurring': return <RecurringScreen />;
@@ -125,6 +132,7 @@ function Root() {
     k === 'home' ? <HomeScreen /> : k === 'tx' ? <TransactionsScreen /> : k === 'summary' ? <SummaryScreen /> : k === 'budget' ? <BudgetScreen /> : <MoreScreen />;
   const ALL_TABS: Tab[] = ['home', 'tx', 'summary', 'budget', 'more'];
 
+  const showSetup = !setupDone && s.tx.length === 0 && s.meta.setup !== '1';
   const barHidden = stack.length > 0 && !leaving;
   return (
     <NavCtx.Provider value={{ push, pop, tab, setTab: (t) => { setStack([]); setLeaving(false); setTab(t); } }}>
@@ -139,7 +147,9 @@ function Root() {
             {routeBody(r, i)}
           </SlideLayer>
         ))}
+        {showSetup && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}><SetupScreen onDone={() => setSetupDone(true)} /></View>}
         <ToastHost />
+        <SnackbarHost />
         <DialogHost />
         {/* The lock covers the screens instead of replacing them, so a half-filled form survives a lock.
             It is a Modal so it also covers any dialog that was open. */}
@@ -157,13 +167,27 @@ function TabBar({ hidden, tab, setTab, onAdd }: { hidden: boolean; tab: Tab; set
   const shadow = useShadow();
   const insets = useSafeAreaInsets();
   const p = useRef(new Animated.Value(hidden ? 1 : 0)).current;
+  // sliding highlight behind the active tab
+  const slots = [TABS[0], TABS[1], null, TABS[2], TABS[3]];
+  const activeIdx = slots.findIndex((t) => t && (tab === t.key || tab === t.also));
+  const [barW, setBarW] = useState(0);
+  const slotW = barW / 5;
+  const pillX = useRef(new Animated.Value(0)).current;
+  const pillShown = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!barW || activeIdx < 0) return;
+    if (reduceMotion()) { pillX.setValue(activeIdx * slotW); pillShown.setValue(1); return; }
+    Animated.spring(pillX, { toValue: activeIdx * slotW, useNativeDriver: true, speed: 16, bounciness: 6 }).start();
+    Animated.timing(pillShown, { toValue: 1, duration: 160, useNativeDriver: true }).start();
+  }, [activeIdx, barW]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (reduceMotion()) { p.setValue(hidden ? 1 : 0); return; }
     Animated.timing(p, { toValue: hidden ? 1 : 0, duration: hidden ? 200 : 280, easing: hidden ? EASE_IN : EASE_OUT, useNativeDriver: true }).start();
   }, [hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Animated.View pointerEvents={hidden ? 'none' : 'auto'} style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + 10, height: 66, borderRadius: 26, backgroundColor: c.card, flexDirection: 'row', alignItems: 'center', borderWidth: dark ? 0.5 : 0, borderColor: c.border, ...shadow, ...(dark ? {} : { shadowOpacity: 0.12, elevation: 10 }), transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, 66 + insets.bottom + 40] }) }] }}>
-      {[TABS[0], TABS[1], null, TABS[2], TABS[3]].map((t) => {
+    <Animated.View pointerEvents={hidden ? 'none' : 'auto'} style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + 10, height: 66, borderRadius: 26, backgroundColor: c.card, flexDirection: 'row', alignItems: 'center', borderWidth: dark ? 0.5 : 0, borderColor: c.border, ...shadow, ...(dark ? {} : { shadowOpacity: 0.12, elevation: 10 }), transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, 66 + insets.bottom + 40] }) }] }} onLayout={(e) => setBarW(e.nativeEvent.layout.width)}>
+      {barW > 0 && activeIdx >= 0 && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 7, left: 8, width: slotW - 16, height: 52, borderRadius: 20, backgroundColor: c.primary + '1A', opacity: pillShown, transform: [{ translateX: pillX }] }} />}
+      {slots.map((t) => {
         if (!t) return (
           <View key="add" style={{ flex: 1, alignItems: 'center' }}>
             <PressableScale onPress={onAdd} scaleTo={0.92} accessibilityRole="button" accessibilityLabel="Add entry" style={{ marginTop: -30 }}>
@@ -175,7 +199,7 @@ function TabBar({ hidden, tab, setTab, onAdd }: { hidden: boolean; tab: Tab; set
         );
         const on = tab === t.key || tab === t.also;
         return (
-          <PressableScale key={t.key} onPress={() => setTab(t.key)} scaleTo={0.9} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', paddingVertical: 8 }}>
+          <PressableScale key={t.key} onPress={() => { tap(); setTab(t.key); }} scaleTo={0.9} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', paddingVertical: 8 }}>
             <TabIcon on={on} name={on ? t.icon : t.iconOff} />
             <Text style={{ fontSize: 11, marginTop: 3, color: on ? c.primary : c.faint, fontWeight: on ? '800' : '600' }}>{t.label}</Text>
           </PressableScale>
@@ -208,9 +232,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StoreProvider>
-          <ThemedRoot />
-        </StoreProvider>
+        <ErrorBoundary>
+          <StoreProvider>
+            <ThemedRoot />
+          </StoreProvider>
+        </ErrorBoundary>
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );
