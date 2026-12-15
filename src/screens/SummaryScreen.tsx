@@ -51,7 +51,6 @@ function MonthCard({
   return (
     <View
       style={{
-        flex: 1,
         backgroundColor: c.card,
         borderRadius: 18,
         padding: 14,
@@ -64,9 +63,7 @@ function MonthCard({
         {month}
       </T>
 
-      <ScrollView
-        nestedScrollEnabled
-        showsVerticalScrollIndicator={false}
+      <View
       >
         {monthRows.map((row, index) => {
           if (row.head) {
@@ -133,7 +130,7 @@ function MonthCard({
             </View>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -141,12 +138,13 @@ function MonthCard({
 function Table({ rows }: { rows: TRow[] }) {
   const { width: windowWidth } = useWindowDimensions();
   const cards = MONTHS.map((month, monthIndex) => ({ month, monthIndex }));
+  const [cardHeight, setCardHeight] = useState(0);
 
   return (
     <Carousel
       style={{
         width: windowWidth - 36,
-        height: 320,
+        height: cardHeight || 1,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'visible',
@@ -161,11 +159,20 @@ function Table({ rows }: { rows: TRow[] }) {
         visibleCount: 3,
       }}
       renderItem={({ item }) => (
-        <MonthCard
-          month={item.month}
-          monthIndex={item.monthIndex}
-          rows={rows}
-        />
+        <View
+          onLayout={(event) => {
+            setCardHeight((height) =>
+              Math.max(height, event.nativeEvent.layout.height)
+            );
+          }}
+        >
+          <MonthCard
+            month={item.month}
+            monthIndex={item.monthIndex}
+            rows={rows}
+          />
+
+        </View>
       )}
     />
   );
