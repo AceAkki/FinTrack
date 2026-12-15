@@ -11,6 +11,7 @@ const GROUPS: { title: string; items: { route: Route; title: string; sub: string
       { route: { name: 'accounts' }, title: 'Accounts', sub: 'Banks, cash, wallets, cards and net worth', icon: 'wallet', color: '#4B5BF6' },
       { route: { name: 'owed' }, title: 'Others owe me', sub: 'Who owes you and which entries count', icon: 'account-cash', color: '#F59F00' },
       { route: { name: 'investments' }, title: 'Investments', sub: 'Holdings, interest received and returns', icon: 'chart-line', color: '#8A4DF5' },
+      { route: { name: 'goals' }, title: 'Savings goals', sub: 'Targets like a trip, with a progress ring', icon: 'piggy-bank-outline', color: '#E64980' },
       { route: { name: 'recurring' }, title: 'Recurring entries', sub: 'Salary, rent, SIPs in one tap', icon: 'repeat', color: '#12B886' },
     ],
   },

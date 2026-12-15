@@ -3,6 +3,7 @@ import { ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { myAmount, owed, yearsIn } from '../calc';
 import { useDeleteEntry } from '../undo';
+import { parseQuery, passes, removeChip } from '../searchquery';
 import { SwipeRow } from '../components/swipe';
 import { kindStyle, label } from '../catstyle';
 import { useNav } from '../nav';
@@ -34,8 +35,11 @@ export default function TransactionsScreen() {
   const years = useMemo(() => yearsIn(s.tx), [s.tx]);
 
   const list = useMemo(() => {
-    const ql = q.trim().toLowerCase();
-    const prefix = period === 'all' ? '' : period === 'year' ? String(year) : year + '-' + String(month + 1).padStart(2, '0');
+    // Typing in the search box looks at every date; amounts and dates in it ("over 5000", "4 may 2024") become filters.
+    const parsed = parseQuery(q);
+    const filters = parsed.chips.map((x) => x.filter);
+    const ql = parsed.text.toLowerCase();
+    const prefix = q.trim() !== '' || period === 'all' ? '' : period === 'year' ? String(year) : year + '-' + String(month + 1).padStart(2, '0');
     const out: Tx[] = [];
     for (let i = s.tx.length - 1; i >= 0; i--) {
       const t = s.tx[i];
@@ -44,6 +48,7 @@ export default function TransactionsScreen() {
       if (cat && t.main !== cat) continue;
       const from = t.account || (s.tm.get(t.main) === 'Transfer' ? '' : s.defaultAccount);
       if (acct && from !== acct && t.toAccount !== acct) continue;
+      if (filters.length && !passes(t, filters)) continue;
       if (ql && !(t.description + ' ' + t.main + ' ' + label(t.main) + ' ' + t.sub + ' ' + t.notes + ' ' + t.splitWith).toLowerCase().includes(ql)) continue;
       if (onlyOwed && Math.abs(owed(t, s.tm)) < 0.005) continue;
       out.push(t);
@@ -68,6 +73,7 @@ export default function TransactionsScreen() {
   }, [list, s.tm]);
   const activeFilters = (cat ? 1 : 0) + (acct ? 1 : 0) + (onlyOwed ? 1 : 0);
 
+  const searchChips = useMemo(() => parseQuery(q).chips, [q]);
   const header = (
     <View style={{ paddingHorizontal: 18 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
@@ -77,7 +83,7 @@ export default function TransactionsScreen() {
           {activeFilters > 0 && <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' }}><T size={10.5} weight="800" color="#FFFFFF">{activeFilters}</T></View>}
         </View>
       </View>
-      {period !== 'all' && <MonthBar year={year} month={period === 'month' ? month : undefined} onYear={setYear} onMonth={period === 'month' ? setMonth : undefined} years={years} />}
+      {period !== 'all' && !q.trim() && <MonthBar year={year} month={period === 'month' ? month : undefined} onYear={setYear} onMonth={period === 'month' ? setMonth : undefined} years={years} />}
       <View style={{ flexDirection: 'row', marginBottom: 6 }}>
         <SumPill label="Spent (your share)" value={total.e} color={c.red} icon="arrow-top-right" />
         <View style={{ width: 10 }} />
@@ -95,7 +101,12 @@ export default function TransactionsScreen() {
           {onlyOwed && <Chip icon="close" label="Owed to me" active color={c.amber} onPress={() => setOnlyOwed(false)} />}
         </View>
       )}
-      <Sub style={{ marginTop: 2 }}>{list.length} {list.length === 1 ? 'entry' : 'entries'} · long-press an entry to delete it</Sub>
+      {searchChips.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
+          {searchChips.map((x) => <Chip key={x.raw + x.label} icon="close" label={x.label} active onPress={() => setQ(removeChip(q, x))} />)}
+        </View>
+      )}
+      <Sub style={{ marginTop: 2 }}>{list.length} {list.length === 1 ? 'entry' : 'entries'}{q.trim() ? ' · searching all dates' : ' · swipe or long-press an entry to delete it'}</Sub>
     </View>
   );
 

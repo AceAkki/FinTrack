@@ -18,6 +18,7 @@ import LockScreen from './src/screens/LockScreen';
 import MoreScreen from './src/screens/MoreScreen';
 import OwedScreen from './src/screens/OwedScreen';
 import StatementScreen from './src/screens/StatementScreen';
+import GoalsScreen from './src/screens/GoalsScreen';
 import SetupScreen from './src/screens/SetupScreen';
 import RecurringScreen from './src/screens/RecurringScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
@@ -117,10 +118,11 @@ function Root() {
 
   const routeBody = (r: Route, depth: number): React.ReactNode => {
     switch (r.name) {
-      case 'add': return <AddScreen key={'add' + (r.id ?? 'new') + depth} id={r.id} preset={r.preset} />;
+      case 'add': return <AddScreen key={'add' + (r.id ?? 'new') + depth} id={r.id} preset={r.preset} wishId={r.wishId} />;
       case 'accounts': return <AccountsScreen />;
       case 'owed': return <OwedScreen />;
       case 'statement': return <StatementScreen />;
+      case 'goals': return <GoalsScreen />;
       case 'investments': return <InvestmentsScreen />;
       case 'categories': return <CategoriesScreen />;
       case 'recurring': return <RecurringScreen />;

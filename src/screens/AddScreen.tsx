@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { checkTx } from '../calc';
 import { useDeleteEntry } from '../undo';
+import { parseWishes } from '../goals';
 import { QuickChips } from '../components/quickchips';
 import { catStyle, kindStyle, label } from '../catstyle';
 import { fmtAmt, num, todayYmd, ymd } from '../format';
@@ -14,7 +15,7 @@ import { TX_TYPES, type NewTx, type TxType } from '../types';
 import { Badge, Btn, Card, CatBadge, Chip, confirm, DateField, Field, Icon, IconBtn, Overline, Select, Seg, Sub, T, TYPE_COLOR, useTheme, NO_OUTLINE, TextInput, notice, Toggle, AmountInput, toast, useShake, Pop, PressableScale, FadeIn, animateLayout, SavedPulse } from '../ui';
 
 
-export default function AddScreen({ id, preset }: { id?: number; preset?: Partial<NewTx> }) {
+export default function AddScreen({ id, preset, wishId }: { id?: number; preset?: Partial<NewTx>; wishId?: string }) {
   const s = useStore();
   const deleteEntry = useDeleteEntry();
   const nav = useNav();
@@ -104,6 +105,8 @@ export default function AddScreen({ id, preset }: { id?: number; preset?: Partia
     setSaving(true);
     try {
       if (editing) await s.editTx({ ...t, id: editing.id }); else await s.addTx(t);
+      // an entry made from the wish list: the wish is bought, so it leaves the list
+      if (wishId) await s.setMeta('wishes', JSON.stringify(parseWishes(s.meta).filter((w) => w.id !== wishId)));
     } catch (e) {
       notice('Not saved', e instanceof Error ? e.message : String(e));
       return;
