@@ -398,7 +398,8 @@ export function MonthBar({ year, month, onYear, onMonth, years, onHero }: { year
   const dim = onHero ? 'rgba(255,255,255,0.3)' : c.border;
   const bg = onHero ? 'rgba(255,255,255,0.16)' : c.card;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: onHero ? 'flex-start' : 'stretch', backgroundColor: bg, borderRadius: 16, padding: 4, marginBottom: onHero ? 0 : 14, borderWidth: onHero ? 0 : StyleSheet.hairlineWidth, borderColor: c.border }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: onHero ? 'flex-start' : 'stretch', backgroundColor: bg, borderRadius: 16, padding: 4, 
+    marginTop:15, marginBottom: onHero ? 0 : 14, borderWidth: onHero ? 0 : StyleSheet.hairlineWidth, borderColor: c.border }}>
       <Pressable disabled={!canPrev} onPress={() => step(-1)} hitSlop={8} accessibilityLabel="Previous" style={{ padding: 6 }}><Icon name="chevron-left" size={22} color={canPrev ? fg : dim} /></Pressable>
       <Pressable onPress={() => setPick(true)} style={{ flex: onHero ? undefined : 1, alignItems: 'center', paddingHorizontal: 10 }} accessibilityLabel="Choose period">
         <T weight="700" size={15} color={fg}>{monthly ? MONTHS_LONG[month] + ' ' + year : String(year)}</T>
