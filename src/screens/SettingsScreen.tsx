@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useNav } from '../nav';
