@@ -1,6 +1,6 @@
 # FinTrack (Expo / React Native, Android)
 
-Your Excel tracker as an app: add entries, dashboard with charts, monthly summary with carry-forward balance,
+Add entries, dashboard with charts, monthly summary with carry-forward balance,
 budgets, accounts (banks, cash, wallets, credit cards) and transfers, investments, split bills, recurring entries,
 Excel import/export, backup, app lock and budget alerts. Everything is stored on the phone (SQLite).
 
@@ -27,7 +27,7 @@ Change `android.package` in `app.json` (now `com.yourname.expensetracker`) to yo
 3. Back to Excel when you want: **Export to Excel** gives the same columns as your Transactions sheet
    (paste A to J into A to J, and Account / To Account into O / P).
 
-## Rules (same as the workbook)
+## Rules
 - One row per entry. Amount = full amount paid. Others' Share = what others owe you. My Amount = Amount - Share (reports use this).
 - Transfers (main category Transfers) never count as income or expense. Account = from, To Account = to; leave one blank
   when the other side is not yours (lent / received back).
