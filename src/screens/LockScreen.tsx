@@ -18,7 +18,7 @@ export default function LockScreen({ onUnlock, onUnavailable }: { onUnlock: () =
       const level = await LocalAuthentication.getEnrolledLevelAsync();
       if (level === LocalAuthentication.SecurityLevel.NONE) { onUnavailable(); return; }
       // disableDeviceFallback false (the default): the phone's PIN / pattern works when the fingerprint does not.
-      const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Expense Tracker', disableDeviceFallback: false });
+      const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock FinTrack', disableDeviceFallback: false });
       if (r.success) onUnlock();
       else if (r.error === 'not_enrolled' || r.error === 'passcode_not_set') onUnavailable();
     } catch {
@@ -44,7 +44,7 @@ export default function LockScreen({ onUnlock, onUnavailable }: { onUnlock: () =
           <Icon name="fingerprint" size={46} color="#FFFFFF" />
         </View>
       </View>
-      <T weight="800" size={24} color="#FFFFFF" style={{ marginBottom: 6 }}>Expense Tracker</T>
+      <T weight="800" size={24} color="#FFFFFF" style={{ marginBottom: 6 }}>FinTrack</T>
       <T color="rgba(255,255,255,0.78)" style={{ marginBottom: 30 }}>Locked · unlock to see your money</T>
       <Pressable onPress={go} accessibilityRole="button" style={({ pressed }) => ({ backgroundColor: '#FFFFFF', paddingHorizontal: 34, paddingVertical: 14, borderRadius: 18, opacity: pressed ? 0.85 : 1, flexDirection: 'row', alignItems: 'center' })}>
         <Icon name="lock-open-variant-outline" size={20} color="#3B3FC6" />

@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
-import { DEFAULT_ACCOUNTS, DEFAULT_CATEGORIES } from './defaults';
+import { CATEGORY_ADDITIONS, DEFAULT_ACCOUNTS, DEFAULT_CATEGORIES } from './defaults';
+import { LENDING_SUBS } from './calc';
 import type { Account, BudgetRow, Data, ImportData, Investment, MainCat, NewInvestment, NewRecurring, NewTx, Recurring, Tx, TxType } from './types';
 
 let _db: SQLite.SQLiteDatabase | null = null;
@@ -24,20 +25,76 @@ CREATE TABLE IF NOT EXISTS recurring(
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
-export async function getDb(): Promise<SQLite.SQLiteDatabase> {
-  if (_db) return _db;
-  const db = await SQLite.openDatabaseAsync('expense_tracker.db');
-  await db.execAsync('PRAGMA journal_mode = WAL;');
-  await db.execAsync(SCHEMA);
-  _db = db;
-  const first = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM mains');
-  if (!first || first.n === 0) await seedDefaults(db);
-  return db;
+let _opening: Promise<SQLite.SQLiteDatabase> | null = null;
+/** Opens the database once; every caller waits until seeding and the category upgrade are finished. */
+export function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (_db) return Promise.resolve(_db);
+  _opening ??= (async () => {
+    const db = await SQLite.openDatabaseAsync('expense_tracker.db');
+    await db.execAsync('PRAGMA journal_mode = WAL;');
+    await db.execAsync(SCHEMA);
+    const first = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM mains');
+    if (!first || first.n === 0) await seedDefaults(db);
+    await upgradeCategories(db);
+    _db = db;
+    return db;
+  })().catch((e) => { _opening = null; throw e; });
+  return _opening;
+}
+
+const isOther = (n: string) => n.trim().toLowerCase() === 'other';
+
+/** Put `names` into a main's sub-categories, before its "Other", keeping the rest in order. */
+async function addSubs(db: SQLite.SQLiteDatabase, main: string, names: string[]) {
+  const have = (await db.getAllAsync<{ name: string }>('SELECT name FROM subs WHERE main=? ORDER BY pos', main)).map((r) => r.name);
+  const lower = new Set(have.map((n) => n.toLowerCase()));
+  const fresh = names.filter((n) => !lower.has(n.toLowerCase()));
+  if (!fresh.length) return;
+  const order = [...have.filter((n) => !isOther(n)), ...fresh, ...have.filter(isOther)];
+  for (const n of fresh) await db.runAsync('INSERT OR IGNORE INTO subs(main, name, pos) VALUES(?,?,0)', main, n);
+  let q = 0;
+  for (const n of order) await db.runAsync('UPDATE subs SET pos=? WHERE main=? AND name=?', q++, main, n);
+}
+
+/**
+ * Brings saved categories up to date. Borrowing's two sub-categories are always made present (the I owe total
+ * depends on them). Everything else in CATEGORY_ADDITIONS is added once per install, so a category the user
+ * deletes later stays deleted.
+ */
+async function upgradeCategories(db: SQLite.SQLiteDatabase) {
+  const mains = await db.getAllAsync<{ name: string; type: string }>('SELECT name, type FROM mains ORDER BY pos');
+  const transfer = mains.find((m) => m.name === 'Transfers' && m.type === 'Transfer') ?? mains.find((m) => m.type === 'Transfer');
+  const done = Number((await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key='catAdds'"))?.value ?? 0);
+  if (done >= CATEGORY_ADDITIONS.version) {
+    if (transfer) await addSubs(db, transfer.name, LENDING_SUBS);
+    return;
+  }
+  await db.withTransactionAsync(async () => {
+    if (transfer) await addSubs(db, transfer.name, LENDING_SUBS);
+    const names = new Set(mains.map((m) => m.name));
+    for (const [main, subs] of Object.entries(CATEGORY_ADDITIONS.subs)) if (names.has(main)) await addSubs(db, main, subs);
+    const order = mains.map((m) => m.name);
+    for (const m of CATEGORY_ADDITIONS.mains) {
+      if (names.has(m.name)) continue;
+      await db.runAsync('INSERT INTO mains(name, type, pos) VALUES(?,?,0)', m.name, m.type);
+      let q = 0;
+      for (const sub of m.subs) await db.runAsync('INSERT OR IGNORE INTO subs(main, name, pos) VALUES(?,?,?)', m.name, sub, q++);
+      // after the named main, or else after the last main of the same type, or at the end
+      let at = order.indexOf(m.after);
+      if (at < 0) at = order.map((n) => mains.find((x) => x.name === n)?.type).lastIndexOf(m.type);
+      order.splice(at < 0 ? order.length : at + 1, 0, m.name);
+      names.add(m.name);
+    }
+    let p = 0;
+    for (const n of order) await db.runAsync('UPDATE mains SET pos=? WHERE name=?', p++, n);
+    await db.runAsync("INSERT INTO meta(key, value) VALUES('catAdds', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", String(CATEGORY_ADDITIONS.version));
+  });
 }
 
 async function seedDefaults(db: SQLite.SQLiteDatabase) {
   await db.withTransactionAsync(async () => {
     await writeCategories(db, DEFAULT_CATEGORIES);
+    await db.runAsync("INSERT OR REPLACE INTO meta(key, value) VALUES('catAdds', ?)", String(CATEGORY_ADDITIONS.version));
     let p = 0;
     for (const a of DEFAULT_ACCOUNTS) await db.runAsync('INSERT OR IGNORE INTO accounts(name, kind, opening, statement, pos) VALUES(?,?,?,NULL,?)', a.name, a.kind, a.opening, p++);
   });
@@ -222,6 +279,8 @@ export async function importData(d: ImportData, mode: 'replace' | 'merge'): Prom
         await db.runAsync("DELETE FROM meta WHERE key <> 'lock'");
         for (const [k, v] of Object.entries(d.meta)) if (k !== 'lock') await db.runAsync('INSERT INTO meta(key, value) VALUES(?,?)', k, String(v));
       }
+      // an Excel workbook brings its own category list: give it the app's newer categories as well
+      if (!d.meta) await db.runAsync("DELETE FROM meta WHERE key='catAdds'");
       if (d.startDate) await db.runAsync("INSERT INTO meta(key, value) VALUES('startDate', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", d.startDate);
       for (const t of d.tx) { await db.runAsync(`INSERT INTO tx${TX_COLS} VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, txArgs(t)); added++; }
     } else {
@@ -251,6 +310,7 @@ export async function importData(d: ImportData, mode: 'replace' | 'merge'): Prom
       }
     }
   });
+  await upgradeCategories(db);
   return added;
 }
 
@@ -260,6 +320,7 @@ export async function wipeAll(): Promise<void> {
     for (const t of ['tx', 'investments', 'budgets', 'recurring', 'meta']) await db.runAsync(`DELETE FROM ${t}`);
     await db.runAsync('DELETE FROM accounts');
     await writeCategories(db, DEFAULT_CATEGORIES);
+    await db.runAsync("INSERT INTO meta(key, value) VALUES('catAdds', ?)", String(CATEGORY_ADDITIONS.version));
     let p = 0;
     for (const a of DEFAULT_ACCOUNTS) await db.runAsync('INSERT INTO accounts(name, kind, opening, statement, pos) VALUES(?,?,?,NULL,?)', a.name, a.kind, a.opening, p++);
   });

@@ -14,6 +14,8 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Maintenance",
       "Home Improvement",
       "Home Repairs",
+      "LPG Cylinder",
+      "Water Can / Tanker",
       "Other"
     ]
   },
@@ -25,6 +27,8 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Home Loan EMI",
       "Property Tax",
       "Society / Association Fees",
+      "Brokerage",
+      "Shifting / Packers & Movers",
       "Other"
     ]
   },
@@ -49,6 +53,10 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Toiletries",
       "Kitchenware",
       "Furniture & Appliances",
+      "Laundry / Ironing",
+      "Newspaper / Magazines",
+      "Pest Control",
+      "Water Purifier Service",
       "Other"
     ]
   },
@@ -60,6 +68,8 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Printing / Xerox",
       "Course Fees",
       "Documents",
+      "Exam / Application Fees",
+      "Online Courses / Apps",
       "Other"
     ]
   },
@@ -75,6 +85,9 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Fuel",
       "Parking / Toll",
       "Vehicle Service & Repair",
+      "Vehicle Rental",
+      "FASTag Recharge",
+      "RTO / Licence / Fines",
       "Other"
     ]
   },
@@ -110,6 +123,9 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Subscriptions / OTT",
       "Games",
       "Events / Outings",
+      "Sports / Fitness Activity",
+      "Apps / Cloud Storage",
+      "Concerts / Shows",
       "Other"
     ]
   },
@@ -121,6 +137,8 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Life",
       "Vehicle",
       "Home",
+      "Term Life",
+      "Personal Accident",
       "Other"
     ]
   },
@@ -133,6 +151,10 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Dental Care",
       "Vision Care",
       "Lab Tests",
+      "Hospital / Surgery",
+      "Physiotherapy / Therapy",
+      "Supplements",
+      "Mental Health",
       "Other"
     ]
   },
@@ -147,6 +169,8 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Footwear",
       "Cosmetics / Skincare",
       "Salon / Spa",
+      "Laundry / Dry Cleaning",
+      "Jewellery",
       "Other"
     ]
   },
@@ -160,6 +184,9 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Toys & Games",
       "Childcare",
       "Family Support",
+      "School Transport",
+      "Uniforms",
+      "Parents / Elders Care",
       "Other"
     ]
   },
@@ -196,6 +223,10 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Travel Food",
       "Visa / Documents",
       "Travel Insurance",
+      "Flights / Trains",
+      "Local Transport",
+      "Souvenirs / Shopping",
+      "Activities / Tickets",
       "Other"
     ]
   },
@@ -206,6 +237,9 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Electronics & Gadgets",
       "Online Shopping",
       "Home Decor",
+      "Books",
+      "Sports & Fitness Gear",
+      "Kitchen & Dining",
       "Other"
     ]
   },
@@ -218,6 +252,9 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Vehicle Loan EMI",
       "Education Loan EMI",
       "Interest / Late Fees",
+      "Gold Loan EMI",
+      "Consumer EMI (No-cost)",
+      "Loan Processing Fees",
       "Other"
     ]
   },
@@ -229,6 +266,10 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Bank Charges",
       "Government Fees",
       "Legal / Professional Fees",
+      "Advance Tax",
+      "Professional Tax",
+      "Stamp Duty / Registration",
+      "Fines / Penalties",
       "Other"
     ]
   },
@@ -239,6 +280,9 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Birthday Gift",
       "Wedding Gift",
       "Festival Gift",
+      "Baby Shower / Naming",
+      "Housewarming",
+      "Anniversary",
       "Other"
     ]
   },
@@ -266,6 +310,8 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
     "subs": [
       "Temple / Trust",
       "Charity",
+      "Crowdfunding",
+      "NGO / Education",
       "Other"
     ]
   },
@@ -273,8 +319,10 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
     "name": "Miscellaneous",
     "type": "Expense",
     "subs": [
-      "Other",
-      "Cash Withdrawal (Unallocated)"
+      "Cash Withdrawal (Unallocated)",
+      "Lost / Stolen",
+      "Tips",
+      "Other"
     ]
   },
   {
@@ -285,6 +333,10 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Bonus",
       "Overtime",
       "Allowances",
+      "Arrears",
+      "Leave Encashment",
+      "Gratuity",
+      "Stipend / Internship",
       "Other"
     ]
   },
@@ -295,6 +347,8 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Business Income",
       "Freelance",
       "Commission",
+      "Consulting",
+      "Content / Royalties",
       "Other"
     ]
   },
@@ -305,6 +359,11 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Bank Interest",
       "FD Interest",
       "Dividends",
+      "Savings Account Interest",
+      "RD Interest",
+      "Bond Interest / Coupons",
+      "Capital Gains",
+      "Insurance Payout (Money-back / Maturity)",
       "Other"
     ]
   },
@@ -314,6 +373,7 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
     "subs": [
       "House Rent",
       "Shop / Land Rent",
+      "Parking / Space Rent",
       "Other"
     ]
   },
@@ -324,6 +384,7 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Birthday",
       "Festival",
       "Wedding",
+      "Shagun / Blessings",
       "Other"
     ]
   },
@@ -334,6 +395,9 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Refund",
       "Cashback",
       "Reimbursement",
+      "Income Tax Refund",
+      "Security Deposit Returned",
+      "Rewards / Points Redeemed",
       "Other"
     ]
   },
@@ -343,6 +407,10 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
     "subs": [
       "Pension",
       "Sale of Items",
+      "Insurance Claim",
+      "Prize / Lottery",
+      "Scholarship",
+      "Interest on Money Lent",
       "Other"
     ]
   },
@@ -353,6 +421,7 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Emergency Fund",
       "Long Term Fund",
       "Education Fund",
+      "Goal Savings",
       "Other"
     ]
   },
@@ -363,6 +432,8 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "SIP",
       "Lumpsum",
       "ELSS / Tax Saving",
+      "Debt Fund",
+      "Index Fund",
       "Other"
     ]
   },
@@ -372,6 +443,8 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
     "subs": [
       "Stocks",
       "ETF",
+      "IPO",
+      "US / Foreign Stocks",
       "Other"
     ]
   },
@@ -382,6 +455,10 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Fixed Deposit",
       "Recurring Deposit",
       "Bonds",
+      "Post Office (NSC / KVP / MIS)",
+      "Sukanya Samriddhi (SSY)",
+      "Chit Fund",
+      "Corporate FD",
       "Other"
     ]
   },
@@ -392,6 +469,7 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "PPF",
       "EPF / VPF",
       "NPS",
+      "APY (Atal Pension)",
       "Other"
     ]
   },
@@ -402,6 +480,19 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Physical Gold",
       "Gold ETF / SGB",
       "Silver",
+      "Digital Gold",
+      "Other"
+    ]
+  },
+  {
+    "name": "Insurance_Plans",
+    "type": "Investment",
+    "subs": [
+      "Endowment",
+      "Money-back",
+      "ULIP",
+      "Guaranteed Return Plan",
+      "Pension / Annuity Plan",
       "Other"
     ]
   },
@@ -419,6 +510,7 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
     "type": "Investment",
     "subs": [
       "Crypto",
+      "P2P Lending",
       "Other"
     ]
   },
@@ -432,6 +524,8 @@ export const DEFAULT_CATEGORIES: MainCat[] = [
       "Wallet Top-up",
       "Lent to Someone",
       "Received Back from Someone",
+      "Borrowed from Someone",
+      "Paid Back to Someone",
       "Other"
     ]
   }
@@ -446,3 +540,179 @@ export const DEFAULT_ACCOUNTS = [
   { name: 'UPI Wallet', kind: 'Wallet', opening: 0 },
   { name: 'Credit Card', kind: 'Credit Card', opening: 0 },
 ];
+
+/**
+ * Categories added after the first release. An install that already has its own (imported) categories gets these
+ * once, in Settings order: new sub-categories go in before "Other" of a main that still exists, new main categories
+ * after the one named. Raise `version` and add to the lists when adding more; anything the user later deletes stays deleted.
+ */
+export const CATEGORY_ADDITIONS: {
+  version: number;
+  subs: Record<string, string[]>;
+  mains: { after: string; name: string; type: 'Expense' | 'Income' | 'Investment' | 'Transfer'; subs: string[] }[];
+} = {
+  "version": 2,
+  "subs": {
+    "Utilities": [
+      "LPG Cylinder",
+      "Water Can / Tanker"
+    ],
+    "Housing": [
+      "Brokerage",
+      "Shifting / Packers & Movers"
+    ],
+    "Household": [
+      "Laundry / Ironing",
+      "Newspaper / Magazines",
+      "Pest Control",
+      "Water Purifier Service"
+    ],
+    "Education": [
+      "Exam / Application Fees",
+      "Online Courses / Apps"
+    ],
+    "Transport": [
+      "Vehicle Rental",
+      "FASTag Recharge",
+      "RTO / Licence / Fines"
+    ],
+    "Entertainment": [
+      "Sports / Fitness Activity",
+      "Apps / Cloud Storage",
+      "Concerts / Shows"
+    ],
+    "Insurance": [
+      "Term Life",
+      "Personal Accident"
+    ],
+    "Health": [
+      "Hospital / Surgery",
+      "Physiotherapy / Therapy",
+      "Supplements",
+      "Mental Health"
+    ],
+    "Lifestyle": [
+      "Laundry / Dry Cleaning",
+      "Jewellery"
+    ],
+    "Family_Kids": [
+      "School Transport",
+      "Uniforms",
+      "Parents / Elders Care"
+    ],
+    "Travel_Vacation": [
+      "Flights / Trains",
+      "Local Transport",
+      "Souvenirs / Shopping",
+      "Activities / Tickets"
+    ],
+    "Shopping": [
+      "Books",
+      "Sports & Fitness Gear",
+      "Kitchen & Dining"
+    ],
+    "Loans_Debt": [
+      "Gold Loan EMI",
+      "Consumer EMI (No-cost)",
+      "Loan Processing Fees"
+    ],
+    "Taxes_Fees": [
+      "Advance Tax",
+      "Professional Tax",
+      "Stamp Duty / Registration",
+      "Fines / Penalties"
+    ],
+    "Gifts": [
+      "Baby Shower / Naming",
+      "Housewarming",
+      "Anniversary"
+    ],
+    "Donations": [
+      "Crowdfunding",
+      "NGO / Education"
+    ],
+    "Miscellaneous": [
+      "Lost / Stolen",
+      "Tips"
+    ],
+    "Salary": [
+      "Arrears",
+      "Leave Encashment",
+      "Gratuity",
+      "Stipend / Internship"
+    ],
+    "Business_Freelance": [
+      "Consulting",
+      "Content / Royalties"
+    ],
+    "Interest_Dividends": [
+      "Savings Account Interest",
+      "RD Interest",
+      "Bond Interest / Coupons",
+      "Capital Gains",
+      "Insurance Payout (Money-back / Maturity)"
+    ],
+    "Rental_Income": [
+      "Parking / Space Rent"
+    ],
+    "Gifts_Received": [
+      "Shagun / Blessings"
+    ],
+    "Refunds_Cashback": [
+      "Income Tax Refund",
+      "Security Deposit Returned",
+      "Rewards / Points Redeemed"
+    ],
+    "Other_Income": [
+      "Insurance Claim",
+      "Prize / Lottery",
+      "Scholarship",
+      "Interest on Money Lent"
+    ],
+    "Savings_Funds": [
+      "Goal Savings"
+    ],
+    "Mutual_Funds": [
+      "Debt Fund",
+      "Index Fund"
+    ],
+    "Stocks_ETF": [
+      "IPO",
+      "US / Foreign Stocks"
+    ],
+    "Fixed_Deposits_Bonds": [
+      "Post Office (NSC / KVP / MIS)",
+      "Sukanya Samriddhi (SSY)",
+      "Chit Fund",
+      "Corporate FD"
+    ],
+    "Retirement": [
+      "APY (Atal Pension)"
+    ],
+    "Gold_Silver": [
+      "Digital Gold"
+    ],
+    "Crypto_Other": [
+      "P2P Lending"
+    ],
+    "Transfers": [
+      "Borrowed from Someone",
+      "Paid Back to Someone"
+    ]
+  },
+  "mains": [
+    {
+      "after": "Gold_Silver",
+      "name": "Insurance_Plans",
+      "type": "Investment",
+      "subs": [
+        "Endowment",
+        "Money-back",
+        "ULIP",
+        "Guaranteed Return Plan",
+        "Pension / Annuity Plan",
+        "Other"
+      ]
+    }
+  ]
+};

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { accountBalances, investmentRows, netWorth, totalOwed } from '../calc';
+import { accountBalances, investmentRows, netWorth, totalIOwe, totalOwed } from '../calc';
 import { ACCOUNT_KINDS } from '../defaults';
 import { fmt, num } from '../format';
 import { useNav } from '../nav';
@@ -16,7 +16,7 @@ export default function AccountsScreen() {
   const { c, dark } = useTheme();
   const rows = useMemo(() => accountBalances(s.tx, s.accounts, s.mains), [s.tx, s.accounts, s.mains]);
   const inv = useMemo(() => investmentRows(s.tx, s.investments, s.mains), [s.tx, s.investments, s.mains]);
-  const nw = useMemo(() => netWorth(rows, inv, totalOwed(s.tx, s.tm)), [rows, inv, s.tx, s.tm]);
+  const nw = useMemo(() => netWorth(rows, inv, totalOwed(s.tx, s.tm), totalIOwe(s.tx, s.tm)), [rows, inv, s.tx, s.tm]);
   const [editing, setEditing] = useState<{ idx: number } | null>(null);
   const [name, setName] = useState('');
   const [kind, setKind] = useState('Bank');
@@ -86,10 +86,10 @@ export default function AccountsScreen() {
         <T size={13} weight="600" color={c.heroSub}>Net worth</T>
         <Money animate value={nw.total} size={32} weight="800" color={c.heroText} style={{ letterSpacing: -0.6 }} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14, marginHorizontal: -4 }}>
-          {[['Cash & bank', nw.cashBank], ['Cards', nw.cards], ['Investments', nw.investments], ['Owed to me', nw.owed]].map(([l, v]) => (
-            <Pressable key={l as string} disabled={l !== 'Owed to me'} onPress={() => nav.push({ name: 'owed' })} style={{ width: '50%', padding: 4 }}>
+          {([['Cash & bank', nw.cashBank], ['Cards', nw.cards], ['Investments', nw.investments], ['Owed to me', nw.owed]] as [string, number][]).concat(nw.iOwe > 0.005 ? [['I owe', -nw.iOwe]] : []).map(([l, v]) => (
+            <Pressable key={l as string} disabled={l !== 'Owed to me' && l !== 'I owe'} onPress={() => nav.push(l === 'I owe' ? { name: 'owed', mode: 'iowe' } : { name: 'owed' })} style={{ width: '50%', padding: 4 }}>
               <View style={{ backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 14, padding: 10 }}>
-                <T size={11.5} weight="600" color={c.heroSub}>{l === 'Owed to me' ? 'Owed to me  ›' : (l as string)}</T>
+                <T size={11.5} weight="600" color={c.heroSub}>{l === 'Owed to me' || l === 'I owe' ? l + '  ›' : (l as string)}</T>
                 <Money value={v as number} size={15} weight="800" color={c.heroText} />
               </View>
             </Pressable>

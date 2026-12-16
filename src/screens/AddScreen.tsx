@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { checkTx } from '../calc';
+import { BORROWED, checkTx, PAID_BACK } from '../calc';
 import { useDeleteEntry } from '../undo';
 import { parseWishes } from '../goals';
 import { QuickChips } from '../components/quickchips';
@@ -270,6 +270,20 @@ export default function AddScreen({ id, preset, wishId }: { id?: number; preset?
             <Field label="Lent to" value={splitWith} onChangeText={setSplitWith} icon="account-outline" placeholder="Name" />
             <Field label="Paid back so far" value={repaid} onChangeText={setRepaid} keyboardType="decimal-pad" icon="cash-check" />
             <Sub>Counts as money owed to you until it is paid back.</Sub>
+          </Card>
+        )}
+        {type === 'Expense' && main === 'Insurance' && /life/i.test(sub) && s.mains.some((m) => m.name === 'Insurance_Plans') && (
+          <Card pad={14}>
+            <Sub>Does this policy pay money back (endowment, money-back, ULIP)? Record its premium as <T weight="700" size={13}>Investment → Insurance Plans</T> instead, with the policy name as Description. Record each payout as <T weight="700" size={13}>Income → Interest Dividends → Insurance Payout</T> with the same name. The policy then shows under Investments with what you paid and got back. Keep pure term cover here.</Sub>
+          </Card>
+        )}
+        {type === 'Transfer' && (sub === BORROWED || sub === PAID_BACK) && (
+          <Card pad={14}>
+            <Field label={sub === BORROWED ? 'Borrowed from' : 'Paid back to'} value={splitWith} onChangeText={setSplitWith} icon="account-outline" placeholder="Name" />
+            {sub === BORROWED && <Field label="Paid back so far" value={repaid} onChangeText={setRepaid} keyboardType="decimal-pad" icon="cash-check" />}
+            <Sub>{sub === BORROWED
+              ? 'Leave From empty and put the account the money went into under To. It counts as money you owe until it is paid back, and net worth subtracts it.'
+              : 'Put the account you paid from under From and leave To empty. Use the same name as when you borrowed, and it reduces what you owe.'}</Sub>
           </Card>
         )}
 

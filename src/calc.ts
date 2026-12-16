@@ -13,6 +13,10 @@ export const myAmount = (t: Tx) => t.amount - t.share;
 
 export const LENT = 'Lent to Someone';
 export const RECEIVED_BACK = 'Received Back from Someone';
+export const BORROWED = 'Borrowed from Someone';
+export const PAID_BACK = 'Paid Back to Someone';
+/** Transfer sub-categories the calculations depend on; every install must have them. */
+export const LENDING_SUBS = [LENT, RECEIVED_BACK, BORROWED, PAID_BACK];
 
 /** Money other people still owe you (positive) from this row. */
 export function owed(t: Tx, tm: TypeMap): number {
@@ -26,6 +30,19 @@ export function owed(t: Tx, tm: TypeMap): number {
 export function totalOwed(txs: Tx[], tm: TypeMap): number {
   let s = 0;
   for (const t of txs) s += owed(t, tm);
+  return s;
+}
+
+/** Money you still owe other people (positive) from this row: borrowed minus what you have repaid. */
+export function iOwe(t: Tx, tm: TypeMap): number {
+  if (typeOf(t, tm) !== 'Transfer') return 0;
+  if (t.sub === BORROWED) return t.amount - t.repaid;
+  if (t.sub === PAID_BACK) return -t.amount;
+  return 0;
+}
+export function totalIOwe(txs: Tx[], tm: TypeMap): number {
+  let s = 0;
+  for (const t of txs) s += iOwe(t, tm);
   return s;
 }
 
@@ -212,13 +229,15 @@ export interface NetWorth {
   cards: number;
   investments: number;
   owed: number;
+  /** money you have borrowed from people and not yet repaid; subtracted from the total */
+  iOwe: number;
   total: number;
 }
-export function netWorth(accts: AccountRow[], inv: InvestmentRow[], owedTotal: number): NetWorth {
+export function netWorth(accts: AccountRow[], inv: InvestmentRow[], owedTotal: number, iOweTotal = 0): NetWorth {
   const cashBank = sum(accts.filter((a) => a.kind !== 'Credit Card').map((a) => a.balance));
   const cards = sum(accts.filter((a) => a.kind === 'Credit Card').map((a) => a.balance));
   const investments = sum(inv.map((i) => i.valueUsed));
-  return { cashBank, cards, investments, owed: owedTotal, total: cashBank + cards + investments + owedTotal };
+  return { cashBank, cards, investments, owed: owedTotal, iOwe: iOweTotal, total: cashBank + cards + investments + owedTotal - iOweTotal };
 }
 
 /** Top expense categories for one month (My Amount). */

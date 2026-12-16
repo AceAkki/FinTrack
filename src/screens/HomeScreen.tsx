@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { accountBalances, budgetLines, investmentRows, monthlySummary, netWorth, subSplit, topCategories, totalOwed, yearsIn } from '../calc';
+import { accountBalances, budgetLines, investmentRows, monthlySummary, netWorth, subSplit, topCategories, totalIOwe, totalOwed, yearsIn } from '../calc';
 import { catStyle, kindStyle, label } from '../catstyle';
 import { fmt, MONTHS, pct } from '../format';
 import { useNav } from '../nav';
@@ -30,7 +30,8 @@ export default function HomeScreen() {
   const accts = useMemo(() => accountBalances(s.tx, s.accounts, s.mains), [s.tx, s.accounts, s.mains]);
   const inv = useMemo(() => investmentRows(s.tx, s.investments, s.mains), [s.tx, s.investments, s.mains]);
   const owed = useMemo(() => totalOwed(s.tx, s.tm), [s.tx, s.tm]);
-  const nw = useMemo(() => netWorth(accts, inv, owed), [accts, inv, owed]);
+  const oweOut = useMemo(() => totalIOwe(s.tx, s.tm), [s.tx, s.tm]);
+  const nw = useMemo(() => netWorth(accts, inv, owed, oweOut), [accts, inv, owed, oweOut]);
   const top = useMemo(() => topCategories(s.tx, s.mains, year, month, 50), [s.tx, s.mains, year, month]);
   const bl = useMemo(() => budgetLines(s.tx, s.mains, s.budgets, year, month), [s.tx, s.mains, s.budgets, year, month]);
   const recent = useMemo(() => [...s.tx].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1)).slice(0, 6), [s.tx]);
@@ -64,7 +65,7 @@ export default function HomeScreen() {
           </View>
           <Sub style={{ color: c.heroSub, fontSize: 13.5, fontWeight: '600' }}>Cash, bank & cards</Sub>
           <Money animate value={cash} size={40} weight="800" color={c.heroText} style={{ letterSpacing: -1, marginTop: 2 }} />
-          <Sub style={{ color: c.heroSub, marginTop: 2 }}>Net worth ₹{fmt(nw.total)} with investments and money owed to you</Sub>
+          <Sub style={{ color: c.heroSub, marginTop: 2 }}>Net worth {nw.total < 0 ? '−' : ''}₹{fmt(Math.abs(nw.total))} with investments{nw.iOwe > 0.005 ? ', after what you owe' : ' and money owed to you'}</Sub>
           <View style={{ flexDirection: 'row', marginTop: 20 }}>
             <HeroStat icon="arrow-bottom-left" label={'Income · ' + MONTHS[month]} value={earned} tint="#B2F2D6" />
             <View style={{ width: 10 }} />
@@ -218,6 +219,7 @@ export default function HomeScreen() {
             <Line label="Credit cards" value={(nw.cards < 0 ? '−' : '') + '₹' + fmt(Math.abs(nw.cards))} color={nw.cards < 0 ? c.red : undefined} />
             <Line label="Investments" value={'₹' + fmt(nw.investments)} />
             <Pressable onPress={() => nav.push({ name: 'owed' })}><Line label="Others owe me  ›" value={'₹' + fmt(nw.owed)} color={c.amber} /></Pressable>
+            {nw.iOwe > 0.005 && <Pressable onPress={() => nav.push({ name: 'owed', mode: 'iowe' })}><Line label="I owe  ›" value={'−₹' + fmt(nw.iOwe)} color={c.red} /></Pressable>}
             <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginVertical: 6 }} />
             <Line label="Total" value={'₹' + fmt(nw.total)} bold />
           </Card>

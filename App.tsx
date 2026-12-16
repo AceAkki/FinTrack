@@ -120,7 +120,7 @@ function Root() {
     switch (r.name) {
       case 'add': return <AddScreen key={'add' + (r.id ?? 'new') + depth} id={r.id} preset={r.preset} wishId={r.wishId} />;
       case 'accounts': return <AccountsScreen />;
-      case 'owed': return <OwedScreen />;
+      case 'owed': return <OwedScreen mode={r.mode} />;
       case 'statement': return <StatementScreen />;
       case 'goals': return <GoalsScreen />;
       case 'investments': return <InvestmentsScreen />;

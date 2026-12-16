@@ -47,7 +47,7 @@ export default function DataScreen() {
     if (!text) return;
     let j: any;
     try { j = JSON.parse(text); } catch { notice('Not a backup', 'This file is not a valid backup.'); return; }
-    if (j?.app !== 'expense-tracker' || !Array.isArray(j.tx)) { notice('Not a backup', 'This file is not an Expense Tracker backup.'); return; }
+    if (j?.app !== 'expense-tracker' || !Array.isArray(j.tx)) { notice('Not a backup', 'This file is not an FinTrack backup.'); return; }
     let d: ImportData;
     try { d = backupToImport(j); } catch (e) { notice('Not a backup', 'This backup file is damaged: ' + (e instanceof Error ? e.message : String(e))); return; }
     confirm('Restore backup?', d.tx.length + ' transactions. This replaces everything now in the app (app lock stays as it is on this phone).', () => run(async () => {

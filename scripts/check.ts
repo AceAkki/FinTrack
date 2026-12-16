@@ -2,7 +2,7 @@
 // Imports the Excel tracker with the app's own importer and prints the numbers the app will show.
 import { readFileSync } from 'fs';
 import { parseWorkbook, buildWorkbook } from '../src/xlsx';
-import { accountBalances, budgetLines, investmentRows, monthlySummary, netWorth, totalOwed, typeMap, checkTx, yearsIn } from '../src/calc';
+import { accountBalances, budgetLines, investmentRows, monthlySummary, netWorth, totalIOwe, totalOwed, typeMap, checkTx, yearsIn } from '../src/calc';
 import type { Investment, Tx } from '../src/types';
 
 const file = process.argv[2];
@@ -26,7 +26,7 @@ for (const a of acc) console.log('balance', a.name, a.balance.toFixed(2));
 const owed = totalOwed(tx, tm);
 console.log('owed to me', owed.toFixed(2));
 const inv = investmentRows(tx, investments, d.mains);
-console.log('net worth', JSON.stringify(netWorth(acc, inv, owed)));
+console.log('net worth', JSON.stringify(netWorth(acc, inv, owed, totalIOwe(tx, tm))));
 const flags: Record<string, number> = {};
 for (const t of tx) { const c = checkTx(t, d.mains, d.accounts); if (c) flags[c] = (flags[c] ?? 0) + 1; }
 console.log('flags', flags);

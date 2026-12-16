@@ -236,7 +236,7 @@ export function buildWorkbook(d: { tx: Tx[]; mains: MainCat[]; accounts: Account
   for (const b of d.budgets) budRows.push([b.category, b.monthly]);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(budRows), 'Budget');
 
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Exported by Expense Tracker. Keep this sheet so a re-import reads every category.']]), APP_SHEET);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Exported by FinTrack. Keep this sheet so a re-import reads every category.']]), APP_SHEET);
   wb.Workbook = { ...(wb.Workbook ?? {}), Sheets: wb.SheetNames.map((name) => ({ name, Hidden: name === APP_SHEET ? 1 : 0 })) };
   return XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
 }

@@ -46,6 +46,7 @@ const CATS: Record<string, { icon: IconName; color: string }> = {
   Fixed_Deposits_Bonds: { icon: 'safe', color: '#5C7CFA' },
   Retirement: { icon: 'umbrella-beach', color: '#15AABF' },
   Gold_Silver: { icon: 'gold', color: '#FAB005' },
+  Insurance_Plans: { icon: 'shield-star', color: '#20C997' },
   Real_Estate: { icon: 'office-building', color: '#FD7E14' },
   Crypto_Other: { icon: 'bitcoin', color: '#F59F00' },
   // transfers
