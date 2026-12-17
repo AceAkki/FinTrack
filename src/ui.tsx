@@ -225,23 +225,31 @@ export function Chip({ label: text, active, onPress, color, icon }: { label: str
     </PressableScale>
   );
 }
-export function Seg<V extends string>({ options, value, onChange, colors, labels }: { options: V[]; value: V; onChange: (v: V) => void; colors?: Partial<Record<V, string>>; labels?: Partial<Record<V, string>> }) {
+/**
+ * The app's one-of-a-few switch: a pill slides behind the chosen option. Use it for any small fixed set of
+ * choices (2 to 5); keep Chips for long or scrolling lists. `small` is the compact size for headers and cards.
+ */
+export function Seg<V extends string>({ options, value, onChange, colors, labels, small, style }: { options: readonly V[]; value: V; onChange: (v: V) => void; colors?: Partial<Record<V, string>>; labels?: Partial<Record<V, string>>; small?: boolean; style?: StyleProp<ViewStyle> }) {
   const { c, dark } = useTheme();
   const [w, setW] = useState(0);
   const idx = Math.max(0, options.indexOf(value));
   const pos = useRef(new Animated.Value(idx)).current;
-  useEffect(() => { Animated.spring(pos, { toValue: idx, useNativeDriver: true, speed: 18, bounciness: 6 }).start(); }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
-  const segW = w > 8 ? (w - 8) / options.length : 0;
+  useEffect(() => {
+    if (reduceMotion()) { pos.setValue(idx); return; }
+    Animated.spring(pos, { toValue: idx, useNativeDriver: true, speed: 18, bounciness: 6 }).start();
+  }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pad = small ? 3 : 4;
+  const segW = w > pad * 2 ? (w - pad * 2) / options.length : 0;
   const pill = colors?.[value] ?? (dark ? c.raised : c.card);
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', backgroundColor: dark ? c.card : c.input, borderRadius: 14, padding: 4, borderWidth: dark ? StyleSheet.hairlineWidth : 0, borderColor: c.border }}>
-      {segW > 0 && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 4, bottom: 4, left: 4, width: segW, borderRadius: 11, backgroundColor: pill, transform: [{ translateX: pos.interpolate({ inputRange: [0, Math.max(1, options.length - 1)], outputRange: [0, segW * Math.max(1, options.length - 1)] }) }] }} />}
+    <View accessibilityRole="tablist" onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ flexDirection: 'row', backgroundColor: dark ? c.card : c.input, borderRadius: small ? 12 : 14, padding: pad, borderWidth: dark ? StyleSheet.hairlineWidth : 0, borderColor: c.border }, style]}>
+      {segW > 0 && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: pad, bottom: pad, left: pad, width: segW, borderRadius: small ? 9 : 11, backgroundColor: pill, transform: [{ translateX: pos.interpolate({ inputRange: [0, Math.max(1, options.length - 1)], outputRange: [0, segW * Math.max(1, options.length - 1)] }) }] }} />}
       {options.map((o) => {
         const on = value === o;
         const col = colors?.[o];
         return (
-          <Pressable key={o} onPress={() => onChange(o)} style={{ flex: 1, paddingVertical: 9, borderRadius: 11, alignItems: 'center' }}>
-            <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: on ? (col ? '#FFFFFF' : c.text) : c.sub }}>{labels?.[o] ?? o}</Text>
+          <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, paddingVertical: small ? 6 : 9, paddingHorizontal: small ? 10 : 4, borderRadius: small ? 9 : 11, alignItems: 'center' }}>
+            <Text numberOfLines={1} style={{ fontSize: small ? 12.5 : 13, fontWeight: '700', color: on ? (col ? '#FFFFFF' : c.text) : c.sub }}>{labels?.[o] ?? o}</Text>
           </Pressable>
         );
       })}
@@ -439,10 +447,14 @@ export function Donut({ slices, size = 168, thickness = 22, center }: { slices: 
   // The sweep runs on the UI thread (Reanimated), so drawing the ring never waits on the JS thread.
   const sweep = useSharedValue(reduceMotion() ? 1 : 0);
   const sweepKey = slices.map((s) => s.name + ':' + Math.round(s.value)).join('|');
+  const firstSweep = useRef(true);
   useLayoutEffect(() => {
     if (reduceMotion()) { sweep.value = 1; return; }
-    sweep.value = 0;
-    sweep.value = withTiming(1, { duration: 750, easing: REasing.out(REasing.quad) });
+    // the first draw sweeps round; new numbers (another month) redraw quickly from most of the way round
+    const later = !firstSweep.current;
+    firstSweep.current = false;
+    sweep.value = later ? 0.55 : 0;
+    sweep.value = withTiming(1, { duration: later ? 240 : 750, easing: REasing.out(REasing.quad) });
   }, [sweepKey]); // eslint-disable-line react-hooks/exhaustive-deps
   let acc = 0;
   return (

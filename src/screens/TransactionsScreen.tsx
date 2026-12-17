@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ScrollView, SectionList, StyleSheet, View } from 'react-native';
+import { SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { monthBalances, myAmount, owed, yearsIn } from '../calc';
 import { BalanceStrip, MonthHeader } from '../components/balance';
@@ -11,10 +11,9 @@ import { useNav } from '../nav';
 import { useStore } from '../store';
 import { DayHeader, TxRow } from '../txrow';
 import type { Tx, TxType } from '../types';
-import { animateLayout, Badge, Btn, CatBadge, Chip, confirm, Empty, FadeIn, Icon, IconBtn, Money, MonthBar, stagger, Screen, SearchInput, Select, Sheet, Sub, T, TYPE_COLOR, useShadow, useTheme, toast } from '../ui';
+import { animateLayout, Seg, Badge, Btn, CatBadge, Chip, confirm, Empty, FadeIn, Icon, IconBtn, Money, MonthBar, stagger, Screen, SearchInput, Select, Sheet, Sub, T, TYPE_COLOR, useShadow, useTheme, toast } from '../ui';
 
 type Period = 'month' | 'year' | 'all';
-const TYPE_ICON: Record<TxType, string> = { Expense: 'arrow-top-right', Income: 'arrow-bottom-left', Investment: 'chart-line', Transfer: 'swap-horizontal' };
 
 export default function TransactionsScreen() {
   const s = useStore();
@@ -60,7 +59,7 @@ export default function TransactionsScreen() {
 
   // Month-end balances cover the whole month, so they are hidden while a search or filter narrows the list.
   const showBal = q.trim() === '' && type === 'All' && !cat && !acct && !onlyOwed;
-  const balances = useMemo(() => monthBalances(s.tx, s.mains, s.startBalance, s.startDate, years.includes(year) ? years : [...years, year]), [s.tx, s.mains, s.startBalance, s.startDate, years, year]);
+  const balances = useMemo(() => monthBalances(s.tx, s.accounts, s.mains, years.includes(year) ? years : [...years, year]), [s.tx, s.accounts, s.mains, years, year]);
   const sections = useMemo(() => {
     const out: { title: string; data: Tx[]; monthKey?: string }[] = [];
     const seen = new Set<string>();
@@ -99,11 +98,9 @@ export default function TransactionsScreen() {
         <View style={{ width: 10 }} />
         <SumPill label="Income" value={total.i} color={c.green} icon="arrow-bottom-left" />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8, marginHorizontal: -18 }} contentContainerStyle={{ paddingHorizontal: 18 }}>
-        {(['All', 'Expense', 'Income', 'Investment', 'Transfer'] as const).map((t) => (
-          <Chip key={t} label={t} icon={t === 'All' ? undefined : TYPE_ICON[t]} active={type === t} color={t === 'All' ? undefined : TYPE_COLOR(c, t)} onPress={() => setType(t)} />
-        ))}
-      </ScrollView>
+      <Seg options={['All', 'Expense', 'Income', 'Investment', 'Transfer'] as const} small style={{ marginTop: 10, marginBottom: 6 }}
+        labels={{ Investment: 'Invest' }} value={type} onChange={setType}
+        colors={{ Expense: TYPE_COLOR(c, 'Expense'), Income: TYPE_COLOR(c, 'Income'), Investment: TYPE_COLOR(c, 'Investment'), Transfer: TYPE_COLOR(c, 'Transfer') }} />
       {(cat || acct || onlyOwed) && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {cat !== '' && <Chip icon="close" label={label(cat)} active onPress={() => setCat('')} />}
@@ -120,16 +117,14 @@ export default function TransactionsScreen() {
     </View>
   );
 
-  // Rows cascade in only when the list is first shown or its period / filters change. Rows that are drawn
-  // later while scrolling appear at once, so they never pop in late under the finger.
-  const listKey = [period, year, month, type, cat, acct, q, onlyOwed].join('|');
-  const shownAt = useRef(0);
-  const lastKey = useRef('');
-  if (lastKey.current !== listKey) { lastKey.current = listKey; shownAt.current = Date.now(); }
+  // Rows cascade in only when the screen is first shown. Rows drawn later while scrolling appear at once,
+  // so they never pop in late under the finger.
+  // Changing month or filters swaps the rows straight away.
+  const shownAt = useRef(Date.now());
   return (
     <Screen scroll={false} title="Entries">
       <View style={{ paddingHorizontal: 18, flexDirection: 'row', marginBottom: 12 }}>
-        {(['month', 'year', 'all'] as Period[]).map((p) => <Chip key={p} label={p === 'month' ? 'Month' : p === 'year' ? 'Year' : 'All time'} active={period === p} onPress={() => setPeriod(p)} />)}
+        <Seg<Period> options={['month', 'year', 'all']} labels={{ month: 'Month', year: 'Year', all: 'All time' }} value={period} onChange={setPeriod} style={{ flex: 1 }} />
       </View>
       <SectionList
         sections={sections}

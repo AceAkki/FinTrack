@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, BackHandler, Modal, View } from 'react-native';
+import { Animated, AppState, BackHandler, Modal, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavCtx, type Route, type Tab } from './src/nav';
@@ -28,6 +28,13 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ErrorBoundary } from './src/components/errorboundary';
 import { SnackbarHost } from './src/components/snackbar';
 import { tap } from './src/haptics';
+import { LoadingScreen } from './src/components/loader';
+import * as SplashScreen from 'expo-splash-screen';
+
+// Keep the phone's splash screen up until the font and the saved data are ready, so start-up goes straight
+// from the splash to the app with no blank frame. Fails quietly where there is no splash (web).
+SplashScreen.preventAutoHideAsync().catch(() => {});
+const hideSplash = () => { SplashScreen.hideAsync().catch(() => {}); };
 
 /** How long the app may stay in the background before it asks to be unlocked again. */
 const LOCK_AFTER_MS = 30_000;
@@ -82,6 +89,7 @@ function Root() {
     lockInit.current = true;
     setLocked(s.meta.lock === '1');
   }, [s.ready, s.meta.lock]);
+  useEffect(() => { if (s.ready) hideSplash(); }, [s.ready]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -114,7 +122,7 @@ function Root() {
   }, [s]);
 
   const [setupDone, setSetupDone] = useState(false);
-  if (!s.ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}><ActivityIndicator color={c.primary} /></View>;
+  if (!s.ready) return <LoadingScreen bg={c.bg} color={c.primary} />;
 
   const routeBody = (r: Route, depth: number): React.ReactNode => {
     switch (r.name) {
@@ -229,8 +237,10 @@ function ThemedRoot() {
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
+  // never leave the splash up for good: if loading stalls, the in-app loading screen takes over
+  useEffect(() => { const t = setTimeout(hideSplash, 6000); return () => clearTimeout(t); }, []);
   // wait for the bundled font (it loads from the app itself, no internet); on an error carry on with the phone's font
-  if (!fontsLoaded && !fontError) return null;
+  if (!fontsLoaded && !fontError) return <LoadingScreen />;
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={{ flex: 1 }}>

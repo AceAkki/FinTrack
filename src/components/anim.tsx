@@ -58,13 +58,17 @@ export function PopIn({ children, delay = 0, style }: { children?: React.ReactNo
 /** A number that rolls from its old value to the new one. */
 export function useCountUp(target: number, duration = 700): number {
   const val = useRef(new Animated.Value(0)).current;
+  const first = useRef(true);
   const [shown, setShown] = useState(0);
   useEffect(() => {
     const id = val.addListener(({ value }) => setShown(value));
     return () => val.removeListener(id);
   }, [val]);
   useEffect(() => {
-    run(val, target, Animated.timing(val, { toValue: target, duration, easing: EASE_OUT, useNativeDriver: false }));
+    // the first count is the entrance; a later change (another month) only ticks quickly from the old number
+    const d = first.current ? duration : 260;
+    first.current = false;
+    run(val, target, Animated.timing(val, { toValue: target, duration: d, easing: EASE_OUT, useNativeDriver: false }));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
   return shown;
 }
@@ -72,7 +76,12 @@ export function useCountUp(target: number, duration = 700): number {
 /** An Animated.Value that eases to `target` (bars growing, progress filling). Layout properties cannot use the native driver. */
 export function useGrow(target: number, delay = 0, duration = 650): Animated.Value {
   const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { run(v, target, Animated.timing(v, { toValue: target, duration, delay, easing: EASE_OUT, useNativeDriver: false })); }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
+  const first = useRef(true);
+  useEffect(() => {
+    const later = !first.current;
+    first.current = false;
+    run(v, target, Animated.timing(v, { toValue: target, duration: later ? 260 : duration, delay: later ? 0 : delay, easing: EASE_OUT, useNativeDriver: false }));
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
   return v;
 }
 
@@ -148,10 +157,11 @@ export function SwapIn({ k, children, style }: { k: number; children?: React.Rea
     if (prev.current === k) return;
     prev.current = k;
     p.setValue(0);
-    run(p, 1, Animated.timing(p, { toValue: 1, duration: 260, easing: EASE_OUT, useNativeDriver: true }));
+    run(p, 1, Animated.timing(p, { toValue: 1, duration: 180, easing: EASE_OUT, useNativeDriver: true }));
   }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the new month is readable from the first frame: a short nudge from the side, not a fade from nearly invisible
   return (
-    <Animated.View style={[style, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }), transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 32, 0] }) }] }]}>
+    <Animated.View style={[style, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1] }), transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 14, 0] }) }] }]}>
       {children}
     </Animated.View>
   );
@@ -178,11 +188,15 @@ export function useSweep(key: string, duration = 750): number {
 /** 0 → 1 on the phone's UI thread (transform only, so no layout work per frame). Restarts from 0 whenever `key` changes: bars regrow, fills refill. */
 export function useReveal(key: unknown, delay = 0, duration = 650): Animated.Value {
   const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  // before paint, so new bars never show at full size for a frame first
+  const first = useRef(true);
+  // before paint, so new bars never show at full size for a frame first. The first reveal grows from empty;
+  // a later change (another month) settles quickly from most of the way there, so nothing looks like it is loading.
   useLayoutEffect(() => {
+    const later = !first.current;
+    first.current = false;
     v.stopAnimation();
-    v.setValue(0);
-    run(v, 1, Animated.timing(v, { toValue: 1, duration, delay, easing: EASE_OUT, useNativeDriver: true }));
+    v.setValue(later ? 0.7 : 0);
+    run(v, 1, Animated.timing(v, { toValue: 1, duration: later ? 200 : duration, delay: later ? 0 : delay, easing: EASE_OUT, useNativeDriver: true }));
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return v;
 }

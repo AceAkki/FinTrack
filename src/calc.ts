@@ -271,19 +271,47 @@ export interface MonthBalance {
   key: string; // YYYY-MM
   opening: number;
   closing: number;
-  income: number;
-  expense: number;
+  income: number; // money received into your accounts
+  expense: number; // money paid out (net of what others paid back)
   invest: number;
+  transfers: number; // net of transfers that leave or enter your accounts (lending, paying back, ...)
   change: number; // closing - opening
 }
-/** Opening and closing balance of every month of the given years (the same numbers Home and Stats show). */
-export function monthBalances(txs: Tx[], mains: MainCat[], startBalance: number, startDate: string, years: number[]): Map<string, MonthBalance> {
+/** Month-end balances as real money: the total of all account balances, using the same rules as the Accounts screen
+ *  (opening balances, income, expenses net of repaid, investments, and transfers out and in). */
+export function monthBalances(txs: Tx[], accounts: Account[], mains: MainCat[], years: number[]): Map<string, MonthBalance> {
+  const tm = typeMap(mains);
+  const names = new Set(accounts.map((a) => a.name));
+  const def = accounts.length ? accounts[0].name : '';
+  const base = accounts.reduce((s, a) => s + a.opening, 0);
+  const buckets = new Map<string, { income: number; expense: number; invest: number; transfers: number }>();
+  for (const t of txs) {
+    const ty = typeOf(t, tm);
+    const used = t.account || (ty === 'Transfer' ? '' : def);
+    const from = names.has(used);
+    const key = t.date.slice(0, 7);
+    let b = buckets.get(key);
+    if (!b) buckets.set(key, (b = { income: 0, expense: 0, invest: 0, transfers: 0 }));
+    if (ty === 'Income') { if (from) b.income += t.amount; }
+    else if (ty === 'Expense') { if (from) b.expense += t.amount - t.repaid; }
+    else if (ty === 'Investment') { if (from) b.invest += t.amount; }
+    else if (ty === 'Transfer') {
+      if (from) b.transfers -= t.amount;
+      if (t.toAccount && names.has(t.toAccount)) b.transfers += t.amount;
+    }
+  }
+  const delta = (b: { income: number; expense: number; invest: number; transfers: number }) => b.income - b.expense - b.invest + b.transfers;
+  const first = [...years].sort((a, b) => a - b)[0] + '-01';
+  let running = base;
+  for (const [k, b] of buckets) if (k < first) running += delta(b);
   const out = new Map<string, MonthBalance>();
-  for (const y of years) {
-    const s = monthlySummary(txs, mains, y, startBalance, startDate);
-    for (let m = 0; m < 12; m++) {
-      const key = y + '-' + String(m + 1).padStart(2, '0');
-      out.set(key, { key, opening: s.opening[m], closing: s.closing[m], income: s.income[m], expense: s.expense[m], invest: s.invest[m], change: s.closing[m] - s.opening[m] });
+  for (const y of [...years].sort((a, b) => a - b)) {
+    for (let m = 1; m <= 12; m++) {
+      const key = y + '-' + String(m).padStart(2, '0');
+      const b = buckets.get(key) ?? { income: 0, expense: 0, invest: 0, transfers: 0 };
+      const opening = running;
+      running += delta(b);
+      out.set(key, { key, opening, closing: running, income: b.income, expense: b.expense, invest: b.invest, transfers: b.transfers, change: running - opening });
     }
   }
   return out;

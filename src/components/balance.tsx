@@ -52,10 +52,13 @@ export function BalanceStrip({ row }: { row: MonthBalance }) {
           </View>
         </View>
         <View style={{ flexDirection: 'row', marginTop: 12, gap: 8 }}>
-          {box('Income', '+' + rupee(row.income), c.green)}
-          {box('Spent', '−' + rupee(row.expense), c.red)}
+          {box('Received', '+' + rupee(row.income), c.green)}
+          {box('Paid out', '−' + rupee(row.expense), c.red)}
           {box('Invested', rupee(row.invest))}
         </View>
+        {Math.abs(row.transfers) >= 0.5 && (
+          <T size={12} color={c.sub} style={{ marginTop: 8 }}>{row.transfers < 0 ? 'Lent or moved out of your accounts' : 'Received or moved into your accounts'}: {rupee(row.transfers)}</T>
+        )}
         {open && <Accounts monthKey={row.key} />}
         <View style={{ alignItems: 'center', marginTop: 6 }}><Chevron open={open} size={18} color={c.faint} /></View>
       </Card>

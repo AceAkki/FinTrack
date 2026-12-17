@@ -33,7 +33,20 @@
           "faceIDPermission": "Unlock FinTrack with Face ID"
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F2F4FA",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#090B12"
+          }
+        }
+      ]
     ]
   }
 }

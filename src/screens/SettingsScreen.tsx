@@ -113,11 +113,10 @@ export default function SettingsScreen() {
         {s.meta.nudge === '1' && (
           <View style={{ paddingBottom: 12 }}>
             <Sub style={{ marginBottom: 6 }}>Remind me at</Sub>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-              {([['18:00', '6 PM'], ['19:00', '7 PM'], ['20:00', '8 PM'], ['21:00', '9 PM'], ['22:00', '10 PM']] as const).map(([v, l]) => (
-                <Chip key={v} label={l} active={(s.meta.nudgeTime || '21:00') === v} onPress={() => s.setMeta('nudgeTime', v)} />
-              ))}
-            </View>
+            <Seg small options={['18:00', '19:00', '20:00', '21:00', '22:00'] as const}
+              labels={{ '18:00': '6 PM', '19:00': '7 PM', '20:00': '8 PM', '21:00': '9 PM', '22:00': '10 PM' }}
+              value={(['18:00', '19:00', '20:00', '21:00', '22:00'] as const).find((t) => t === s.meta.nudgeTime) ?? '21:00'}
+              onChange={(v) => s.setMeta('nudgeTime', v)} />
           </View>
         )}
         <Sub style={{ paddingBottom: 12 }}>Bill reminders are set on each entry under More → Recurring.</Sub>

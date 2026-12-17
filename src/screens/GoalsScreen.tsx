@@ -217,9 +217,8 @@ export default function GoalsScreen() {
           <Field label="Price (₹)" value={wPrice} onChangeText={setWPrice} keyboardType="decimal-pad" placeholder="4999" icon="cash" />
           <Field label="Note or link (optional)" value={wNote} onChangeText={setWNote} placeholder="Model, shop, link" icon="note-text-outline" />
           <Overline style={{ marginBottom: 8, marginLeft: 2 }}>Priority</Overline>
-          <View style={{ flexDirection: 'row', marginBottom: 14 }}>
-            {(['High', 'Medium', 'Low'] as const).map((p) => <Chip key={p} label={p} active={wPri === p} color={priColor(p)} onPress={() => setWPri(p)} />)}
-          </View>
+          <Seg options={['High', 'Medium', 'Low'] as const} value={wPri} onChange={setWPri} style={{ marginBottom: 14 }}
+            colors={{ High: priColor('High'), Medium: priColor('Medium'), Low: priColor('Low') }} />
           <Btn title="Save" icon="check" onPress={saveWish} />
           {wEdit !== 'new' && wEdit != null && <Btn title="Remove from list" icon="delete-outline" kind="danger" style={{ marginTop: 10 }} onPress={() => removeWish(wEdit)} />}
         </View>
