@@ -266,3 +266,30 @@ export function yearsIn(txs: Tx[]): number[] {
   for (const t of txs) s.add(Number(t.date.slice(0, 4)));
   return [...s].sort((a, b) => a - b);
 }
+
+export interface MonthBalance {
+  key: string; // YYYY-MM
+  opening: number;
+  closing: number;
+  income: number;
+  expense: number;
+  invest: number;
+  change: number; // closing - opening
+}
+/** Opening and closing balance of every month of the given years (the same numbers Home and Stats show). */
+export function monthBalances(txs: Tx[], mains: MainCat[], startBalance: number, startDate: string, years: number[]): Map<string, MonthBalance> {
+  const out = new Map<string, MonthBalance>();
+  for (const y of years) {
+    const s = monthlySummary(txs, mains, y, startBalance, startDate);
+    for (let m = 0; m < 12; m++) {
+      const key = y + '-' + String(m + 1).padStart(2, '0');
+      out.set(key, { key, opening: s.opening[m], closing: s.closing[m], income: s.income[m], expense: s.expense[m], invest: s.invest[m], change: s.closing[m] - s.opening[m] });
+    }
+  }
+  return out;
+}
+/** Each account's balance at the end of a month (`monthKey` = YYYY-MM). */
+export function accountBalancesAt(txs: Tx[], accounts: Account[], mains: MainCat[], monthKey: string): AccountRow[] {
+  const end = monthKey + '-31'; // dates are YYYY-MM-DD strings, so this includes the whole month
+  return accountBalances(txs.filter((t) => t.date <= end), accounts, mains);
+}

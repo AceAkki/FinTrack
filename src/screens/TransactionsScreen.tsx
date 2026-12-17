@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { myAmount, owed, yearsIn } from '../calc';
+import { monthBalances, myAmount, owed, yearsIn } from '../calc';
+import { BalanceStrip, MonthHeader } from '../components/balance';
 import { useDeleteEntry } from '../undo';
 import { parseQuery, passes, removeChip } from '../searchquery';
 import { SwipeRow } from '../components/swipe';
@@ -57,14 +58,22 @@ export default function TransactionsScreen() {
     return out;
   }, [s.tx, s.tm, s.defaultAccount, period, year, month, type, cat, acct, q, onlyOwed]);
 
+  // Month-end balances cover the whole month, so they are hidden while a search or filter narrows the list.
+  const showBal = q.trim() === '' && type === 'All' && !cat && !acct && !onlyOwed;
+  const balances = useMemo(() => monthBalances(s.tx, s.mains, s.startBalance, s.startDate, years.includes(year) ? years : [...years, year]), [s.tx, s.mains, s.startBalance, s.startDate, years, year]);
   const sections = useMemo(() => {
-    const out: { title: string; data: Tx[] }[] = [];
+    const out: { title: string; data: Tx[]; monthKey?: string }[] = [];
+    const seen = new Set<string>();
     for (const t of list) {
       const last = out[out.length - 1];
-      if (last && last.title === t.date) last.data.push(t); else out.push({ title: t.date, data: [t] });
+      if (last && last.title === t.date) { last.data.push(t); continue; }
+      const mk = t.date.slice(0, 7);
+      const first = showBal && period !== 'month' && !seen.has(mk);
+      seen.add(mk);
+      out.push({ title: t.date, data: [t], monthKey: first ? mk : undefined });
     }
     return out;
-  }, [list]);
+  }, [list, showBal, period]);
 
   const total = useMemo(() => {
     let e = 0, i = 0;
@@ -84,6 +93,7 @@ export default function TransactionsScreen() {
         </View>
       </View>
       {period !== 'all' && !q.trim() && <MonthBar year={year} month={period === 'month' ? month : undefined} onYear={setYear} onMonth={period === 'month' ? setMonth : undefined} years={years} />}
+      {showBal && period === 'month' && balances.get(year + '-' + String(month + 1).padStart(2, '0')) && <BalanceStrip key={year + '-' + month} row={balances.get(year + '-' + String(month + 1).padStart(2, '0'))!} />}
       <View style={{ flexDirection: 'row', marginBottom: 6 }}>
         <SumPill label="Spent (your share)" value={total.e} color={c.red} icon="arrow-top-right" />
         <View style={{ width: 10 }} />
@@ -128,7 +138,12 @@ export default function TransactionsScreen() {
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
         initialNumToRender={20}
-        renderSectionHeader={({ section }) => <View style={{ paddingHorizontal: 18 }}><DayHeader date={section.title} items={section.data} /></View>}
+        renderSectionHeader={({ section }) => (
+          <View>
+            {section.monthKey && balances.get(section.monthKey) ? <MonthHeader key={section.monthKey} row={balances.get(section.monthKey)!} /> : null}
+            <View style={{ paddingHorizontal: 18 }}><DayHeader date={section.title} items={section.data} /></View>
+          </View>
+        )}
         renderItem={({ item: t, index, section }) => {
           const first = index === 0, last = index === section.data.length - 1;
           return (
