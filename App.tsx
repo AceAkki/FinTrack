@@ -31,6 +31,7 @@ import { ErrorBoundary } from './src/components/errorboundary';
 import { SnackbarHost } from './src/components/snackbar';
 import { tap } from './src/haptics';
 import { LoadingScreen } from './src/components/loader';
+import { QuickAddHost } from './src/components/quickaddhost';
 import * as SplashScreen from 'expo-splash-screen';
 
 // Keep the phone's splash screen up until the font and the saved data are ready, so start-up goes straight
@@ -128,7 +129,7 @@ function Root() {
 
   const routeBody = (r: Route, depth: number): React.ReactNode => {
     switch (r.name) {
-      case 'add': return <AddScreen key={'add' + (r.id ?? 'new') + depth} id={r.id} preset={r.preset} wishId={r.wishId} />;
+      case 'add': return <AddScreen key={'add' + (r.id ?? 'new') + depth} id={r.id} preset={r.preset} wishId={r.wishId} startType={r.type} />;
       case 'accounts': return <AccountsScreen />;
       case 'owed': return <OwedScreen mode={r.mode} />;
       case 'statement': return <StatementScreen />;
@@ -163,6 +164,7 @@ function Root() {
         ))}
         {showSetup && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}><SetupScreen onDone={() => setSetupDone(true)} /></View>}
         <ToastHost />
+        <QuickAddHost />
         <SnackbarHost />
         <DialogHost />
         {/* The lock covers the screens instead of replacing them, so a half-filled form survives a lock.

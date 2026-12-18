@@ -10,7 +10,11 @@ import { backupStatus } from './backup';
 const PREFIX = 'ft-';
 const CHANNEL = 'reminders';
 
-export interface ReminderPlan { id: string; title: string; body: string; at: Date }
+export interface ReminderPlan { id: string; title: string; body: string; at: Date; category?: string }
+
+/** The daily nudge carries a reply box: "250 lunch" adds the entry (see quickadd.ts). */
+export const NUDGE_CATEGORY = 'ft-nudge';
+export const QUICK_ADD_ACTION = 'quick-add';
 export interface PlanInput {
   recurring: Recurring[];
   meta: Record<string, string>;
@@ -99,7 +103,7 @@ export function planReminders(i: PlanInput): ReminderPlan[] {
       const at = new Date(i.now.getFullYear(), i.now.getMonth(), i.now.getDate() + d, h, m, 0);
       if (at <= i.now) continue;
       if (d === 0 && i.hasEntryToday) continue;
-      out.push({ id: PREFIX + 'nudge-' + ymd(at), title: "Log today's spending?", body: 'A minute now keeps your numbers right.', at });
+      out.push({ id: PREFIX + 'nudge-' + ymd(at), title: "Log today's spending?", body: 'Reply with the amount and what it was, e.g. 250 lunch.', at, category: NUDGE_CATEGORY });
     }
   }
   return out;
@@ -128,10 +132,15 @@ export async function syncReminders(i: PlanInput): Promise<void> {
     const perm = await N.getPermissionsAsync();
     if (!perm.granted) return;
     if (Platform.OS === 'android') await N.setNotificationChannelAsync(CHANNEL, { name: 'Reminders', importance: N.AndroidImportance.DEFAULT });
+    if (plan.some((p) => p.category === NUDGE_CATEGORY)) {
+      await N.setNotificationCategoryAsync(NUDGE_CATEGORY, [
+        { identifier: QUICK_ADD_ACTION, buttonTitle: 'Add expense', textInput: { submitButtonTitle: 'Add', placeholder: '250 lunch · +5000 for income' }, options: { opensAppToForeground: true } },
+      ]).catch(() => {});
+    }
     for (const p of plan) {
       await N.scheduleNotificationAsync({
         identifier: p.id,
-        content: { title: p.title, body: p.body },
+        content: { title: p.title, body: p.body, ...(p.category ? { categoryIdentifier: p.category } : {}) },
         trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: p.at, channelId: CHANNEL },
       });
     }

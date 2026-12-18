@@ -17,7 +17,7 @@ import { TX_TYPES, type NewTx, type TxType } from '../types';
 import { Badge, Btn, Card, CatBadge, Chip, confirm, DateField, Field, Icon, IconBtn, Overline, Select, Seg, Sub, T, TYPE_COLOR, useTheme, NO_OUTLINE, TextInput, notice, Toggle, AmountInput, toast, useShake, Pop, PressableScale, FadeIn, animateLayout, SavedPulse } from '../ui';
 
 
-export default function AddScreen({ id, preset, wishId }: { id?: number; preset?: Partial<NewTx>; wishId?: string }) {
+export default function AddScreen({ id, preset, wishId, startType }: { id?: number; preset?: Partial<NewTx>; wishId?: string; startType?: TxType }) {
   const s = useStore();
   const deleteEntry = useDeleteEntry();
   const nav = useNav();
@@ -28,7 +28,7 @@ export default function AddScreen({ id, preset, wishId }: { id?: number; preset?
   const catShake = useShake();
   const editing = id != null ? s.tx.find((t) => t.id === id) : undefined;
   const init: Partial<NewTx> = editing ?? preset ?? {};
-  const initType = (init.main && s.tm.get(init.main)) || 'Expense';
+  const initType = (init.main && s.tm.get(init.main)) || startType || 'Expense';
 
   const [type, setType] = useState<TxType>(initType);
   const [date, setDate] = useState(init.date ?? todayYmd());

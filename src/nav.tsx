@@ -1,9 +1,9 @@
 import { createContext, useContext } from 'react';
-import type { NewTx } from './types';
+import type { NewTx, TxType } from './types';
 
 export type Tab = 'home' | 'tx' | 'summary' | 'budget' | 'more';
 export type Route =
-  | { name: 'add'; id?: number; preset?: Partial<NewTx>; wishId?: string }
+  | { name: 'add'; id?: number; preset?: Partial<NewTx>; wishId?: string; type?: TxType }
   | { name: 'accounts' }
   | { name: 'owed'; mode?: 'owed' | 'iowe' }
   | { name: 'statement' }
