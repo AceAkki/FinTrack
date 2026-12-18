@@ -19,6 +19,7 @@ import MoreScreen from './src/screens/MoreScreen';
 import OwedScreen from './src/screens/OwedScreen';
 import StatementScreen from './src/screens/StatementScreen';
 import GoalsScreen from './src/screens/GoalsScreen';
+import LoansScreen from './src/screens/LoansScreen';
 import SetupScreen from './src/screens/SetupScreen';
 import RecurringScreen from './src/screens/RecurringScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
@@ -131,6 +132,7 @@ function Root() {
       case 'owed': return <OwedScreen mode={r.mode} />;
       case 'statement': return <StatementScreen />;
       case 'goals': return <GoalsScreen />;
+      case 'loans': return <LoansScreen />;
       case 'investments': return <InvestmentsScreen />;
       case 'categories': return <CategoriesScreen />;
       case 'recurring': return <RecurringScreen />;

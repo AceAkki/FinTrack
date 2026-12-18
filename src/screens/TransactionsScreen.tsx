@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { SectionList, StyleSheet, View } from 'react-native';
+import { ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { monthBalances, myAmount, owed, yearsIn } from '../calc';
 import { BalanceStrip, MonthHeader } from '../components/balance';
@@ -10,6 +10,7 @@ import { kindStyle, label } from '../catstyle';
 import { useNav } from '../nav';
 import { useStore } from '../store';
 import { DayHeader, TxRow } from '../txrow';
+import { allTags, tagsOf } from '../tags';
 import type { Tx, TxType } from '../types';
 import { animateLayout, Seg, Badge, Btn, CatBadge, Chip, confirm, Empty, FadeIn, Icon, IconBtn, Money, MonthBar, stagger, Screen, SearchInput, Select, Sheet, Sub, T, TYPE_COLOR, useShadow, useTheme, toast } from '../ui';
 
@@ -31,6 +32,8 @@ export default function TransactionsScreen() {
   const [cat, setCat] = useState('');
   const [acct, setAcct] = useState('');
   const [onlyOwed, setOnlyOwed] = useState(false);
+  const [tag, setTag] = useState('');
+  const tagList = useMemo(() => allTags(s.tx), [s.tx]);
   const [filters, setFilters] = useState(false);
   const years = useMemo(() => yearsIn(s.tx), [s.tx]);
 
@@ -39,7 +42,7 @@ export default function TransactionsScreen() {
     const parsed = parseQuery(q);
     const filters = parsed.chips.map((x) => x.filter);
     const ql = parsed.text.toLowerCase();
-    const prefix = q.trim() !== '' || period === 'all' ? '' : period === 'year' ? String(year) : year + '-' + String(month + 1).padStart(2, '0');
+    const prefix = q.trim() !== '' || tag !== '' || period === 'all' ? '' : period === 'year' ? String(year) : year + '-' + String(month + 1).padStart(2, '0');
     const out: Tx[] = [];
     for (let i = s.tx.length - 1; i >= 0; i--) {
       const t = s.tx[i];
@@ -51,11 +54,12 @@ export default function TransactionsScreen() {
       if (filters.length && !passes(t, filters)) continue;
       if (ql && !(t.description + ' ' + t.main + ' ' + label(t.main) + ' ' + t.sub + ' ' + t.notes + ' ' + t.splitWith).toLowerCase().includes(ql)) continue;
       if (onlyOwed && Math.abs(owed(t, s.tm)) < 0.005) continue;
+      if (tag && !(t.notes.includes('#') && tagsOf(t.notes).includes(tag))) continue;
       out.push(t);
     }
     out.sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1));
     return out;
-  }, [s.tx, s.tm, s.defaultAccount, period, year, month, type, cat, acct, q, onlyOwed]);
+  }, [s.tx, s.tm, s.defaultAccount, period, year, month, type, cat, acct, q, onlyOwed, tag]);
 
   // Month-end balances cover the whole month, so they are hidden while a search or filter narrows the list.
   const showBal = q.trim() === '' && type === 'All' && !cat && !acct && !onlyOwed;
@@ -91,7 +95,7 @@ export default function TransactionsScreen() {
           {activeFilters > 0 && <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' }}><T size={10.5} weight="800" color="#FFFFFF">{activeFilters}</T></View>}
         </View>
       </View>
-      {period !== 'all' && !q.trim() && <MonthBar year={year} month={period === 'month' ? month : undefined} onYear={setYear} onMonth={period === 'month' ? setMonth : undefined} years={years} />}
+      {period !== 'all' && !q.trim() && !tag && <MonthBar year={year} month={period === 'month' ? month : undefined} onYear={setYear} onMonth={period === 'month' ? setMonth : undefined} years={years} />}
       {showBal && period === 'month' && balances.get(year + '-' + String(month + 1).padStart(2, '0')) && <BalanceStrip key={year + '-' + month} row={balances.get(year + '-' + String(month + 1).padStart(2, '0'))!} />}
       <View style={{ flexDirection: 'row', marginBottom: 6 }}>
         <SumPill label="Spent (your share)" value={total.e} color={c.red} icon="arrow-top-right" />
@@ -101,6 +105,11 @@ export default function TransactionsScreen() {
       <Seg options={['All', 'Expense', 'Income', 'Investment', 'Transfer'] as const} small style={{ marginTop: 10, marginBottom: 6 }}
         labels={{ Investment: 'Invest' }} value={type} onChange={setType}
         colors={{ Expense: TYPE_COLOR(c, 'Expense'), Income: TYPE_COLOR(c, 'Income'), Investment: TYPE_COLOR(c, 'Investment'), Transfer: TYPE_COLOR(c, 'Transfer') }} />
+      {tagList.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 4, marginHorizontal: -18 }} contentContainerStyle={{ paddingHorizontal: 18 }}>
+          {tagList.map((g) => <Chip key={g.tag} icon={tag === g.tag ? 'close' : 'pound'} label={g.tag + ' · ' + g.count} active={tag === g.tag} onPress={() => setTag(tag === g.tag ? '' : g.tag)} />)}
+        </ScrollView>
+      )}
       {(cat || acct || onlyOwed) && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {cat !== '' && <Chip icon="close" label={label(cat)} active onPress={() => setCat('')} />}
@@ -113,7 +122,7 @@ export default function TransactionsScreen() {
           {searchChips.map((x) => <Chip key={x.raw + x.label} icon="close" label={x.label} active onPress={() => setQ(removeChip(q, x))} />)}
         </View>
       )}
-      <Sub style={{ marginTop: 2 }}>{list.length} {list.length === 1 ? 'entry' : 'entries'}{q.trim() ? ' · searching all dates' : ' · swipe or long-press an entry to delete it'}</Sub>
+      <Sub style={{ marginTop: 2 }}>{list.length} {list.length === 1 ? 'entry' : 'entries'}{q.trim() || tag ? ' · all dates' + (tag ? ' tagged #' + tag : '') : ' · swipe or long-press an entry to delete it'}</Sub>
     </View>
   );
 
@@ -156,9 +165,9 @@ export default function TransactionsScreen() {
         ListEmptyComponent={
           <Empty icon={q || activeFilters || type !== 'All' ? 'filter-remove-outline' : 'receipt-text-plus-outline'}
             title={q || activeFilters || type !== 'All' ? 'Nothing matches' : 'No entries in this period'}
-            text={q || activeFilters || type !== 'All' ? 'Try another search or clear the filters.' : 'Tap + to add one.'}
+            text={q || tag || activeFilters || type !== 'All' ? 'Try another search or clear the filters.' : 'Tap + to add one.'}
             action={q || activeFilters || type !== 'All' ? 'Clear filters' : 'Add entry'}
-            onAction={() => { if (q || activeFilters || type !== 'All') { setQ(''); setCat(''); setAcct(''); setOnlyOwed(false); setType('All'); } else nav.push({ name: 'add' }); }} />
+            onAction={() => { if (q || tag || activeFilters || type !== 'All') { setQ(''); setTag(''); setCat(''); setAcct(''); setOnlyOwed(false); setType('All'); } else nav.push({ name: 'add' }); }} />
         }
       />
 

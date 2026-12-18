@@ -4,12 +4,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { accountBalances, budgetLines, investmentRows, monthlySummary, netWorth, subSplit, topCategories, totalIOwe, totalOwed, yearsIn } from '../calc';
 import { catStyle, kindStyle, label } from '../catstyle';
-import { fmt, MONTHS, pct } from '../format';
+import { fmt, MONTHS, pct, todayYmd } from '../format';
+import { parseLoans, totalLoans } from '../loans';
 import { useNav } from '../nav';
 import { useStore } from '../store';
 import { TxRow } from '../txrow';
 import { QuickChips, useAddFromRecurring } from '../components/quickchips';
 import { BackupBanner } from '../components/backupbanner';
+import { RemindBanner } from '../components/remindcheck';
+import { SafeSpendCard } from '../components/safespendcard';
 import { GoalsStrip } from '../components/goalscard';
 import {
   Badge, BarChart, Btn, Card, Donut, Empty, Gradient, HBars, Icon, IconBtn, Line, Money, MonthBar, MONTHS_LONG, Progress, SectionTitle, Sheet, Sub, T, useTheme, FadeIn, SwapIn, stagger } from '../ui';
@@ -31,7 +34,8 @@ export default function HomeScreen() {
   const inv = useMemo(() => investmentRows(s.tx, s.investments, s.mains), [s.tx, s.investments, s.mains]);
   const owed = useMemo(() => totalOwed(s.tx, s.tm), [s.tx, s.tm]);
   const oweOut = useMemo(() => totalIOwe(s.tx, s.tm), [s.tx, s.tm]);
-  const nw = useMemo(() => netWorth(accts, inv, owed, oweOut), [accts, inv, owed, oweOut]);
+  const loansOut = useMemo(() => totalLoans(parseLoans(s.meta), todayYmd()), [s.meta]);
+  const nw = useMemo(() => netWorth(accts, inv, owed, oweOut, loansOut), [accts, inv, owed, oweOut, loansOut]);
   const top = useMemo(() => topCategories(s.tx, s.mains, year, month, 50), [s.tx, s.mains, year, month]);
   const bl = useMemo(() => budgetLines(s.tx, s.mains, s.budgets, year, month), [s.tx, s.mains, s.budgets, year, month]);
   const recent = useMemo(() => [...s.tx].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1)).slice(0, 6), [s.tx]);
@@ -65,7 +69,7 @@ export default function HomeScreen() {
           </View>
           <Sub style={{ color: c.heroSub, fontSize: 13.5, fontWeight: '600' }}>Cash, bank & cards</Sub>
           <Money animate value={cash} size={40} weight="800" color={c.heroText} style={{ letterSpacing: -1, marginTop: 2 }} />
-          <Sub style={{ color: c.heroSub, marginTop: 2 }}>Net worth {nw.total < 0 ? '−' : ''}₹{fmt(Math.abs(nw.total))} with investments{nw.iOwe > 0.005 ? ', after what you owe' : ' and money owed to you'}</Sub>
+          <Sub style={{ color: c.heroSub, marginTop: 2 }}>Net worth {nw.total < 0 ? '−' : ''}₹{fmt(Math.abs(nw.total))} with investments{nw.iOwe > 0.005 || nw.loans > 0.5 ? ', after what you owe' : ' and money owed to you'}</Sub>
           <View style={{ flexDirection: 'row', marginTop: 20 }}>
             <HeroStat icon="arrow-bottom-left" label={'Income · ' + MONTHS[month]} value={earned} tint="#B2F2D6" />
             <View style={{ width: 10 }} />
@@ -98,6 +102,8 @@ export default function HomeScreen() {
           </Card>
         </ScrollView>
 
+        {year === now.getFullYear() && month === now.getMonth() && <SafeSpendCard />}
+        <RemindBanner />
         <BackupBanner />
         <GoalsStrip />
         <QuickChips where="home" onPick={(r) => { void addFromRecurring(r); }} style={{ paddingHorizontal: 20, paddingTop: 4 }} />
@@ -220,6 +226,7 @@ export default function HomeScreen() {
             <Line label="Investments" value={'₹' + fmt(nw.investments)} />
             <Pressable onPress={() => nav.push({ name: 'owed' })}><Line label="Others owe me  ›" value={'₹' + fmt(nw.owed)} color={c.amber} /></Pressable>
             {nw.iOwe > 0.005 && <Pressable onPress={() => nav.push({ name: 'owed', mode: 'iowe' })}><Line label="I owe  ›" value={'−₹' + fmt(nw.iOwe)} color={c.red} /></Pressable>}
+            {nw.loans > 0.5 && <Pressable onPress={() => nav.push({ name: 'loans' })}><Line label="Loans  ›" value={'−₹' + fmt(nw.loans)} color={c.red} /></Pressable>}
             <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginVertical: 6 }} />
             <Line label="Total" value={'₹' + fmt(nw.total)} bold />
           </Card>

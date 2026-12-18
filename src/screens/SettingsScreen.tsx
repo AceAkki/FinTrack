@@ -11,6 +11,7 @@ import { NumberWheel } from '../components/numberwheel';
 import { backupDays } from '../backup';
 import { folderName, pickBackupFolder } from '../autobackup';
 import { todayYmd } from '../format';
+import { RemindCheck } from '../components/remindcheck';
 
 export default function SettingsScreen() {
   const s = useStore();
@@ -119,8 +120,13 @@ export default function SettingsScreen() {
               onChange={(v) => s.setMeta('nudgeTime', v)} />
           </View>
         )}
-        <Sub style={{ paddingBottom: 12 }}>Bill reminders are set on each entry under More → Recurring.</Sub>
+        {(s.meta.cards || '{}') !== '{}' && (
+          <Row left={<Badge icon="credit-card-clock-outline" color="#7048E8" size={38} />} title="Credit card bills" sub="3 days before and on the due day, until paid"
+            right={<Toggle value={(s.meta.cardRemind ?? '1') === '1'} onValueChange={async (on) => { await s.setMeta('cardRemind', on ? '1' : '0'); if (on) await ensureReminderPermission(); }} />} />
+        )}
+        <Sub style={{ paddingBottom: 12 }}>Bill reminders are set on each entry under More → Recurring. Card bill dates are set on each card under More → Accounts.</Sub>
       </Card>
+      <RemindCheck />
 
       <Card pad={6} style={{ paddingHorizontal: 14 }}>
         <Row left={<Badge icon="cloud-upload-outline" color="#1C7ED6" size={38} />} title="Backup reminder" sub={s.meta.backupRemind === '1' ? 'Every ' + backupDays(s.meta) + ' days' : 'Remind me to save a backup'}

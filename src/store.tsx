@@ -5,6 +5,7 @@ import { budgetLines, typeMap, type TypeMap } from './calc';
 import { fmt, MONTHS, todayYmd } from './format';
 import { notify } from './notify';
 import { syncReminders } from './reminders';
+import { allCardBills } from './cards';
 import { backupJson, backupStatus } from './backup';
 import { writeAutoBackup } from './autobackup';
 import { AppState } from 'react-native';
@@ -77,12 +78,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const remindSig = useMemo(() => {
     const today = todayYmd(), month = today.slice(0, 7);
     const done = data.recurring.filter((r) => data.tx.some((t) => t.date.startsWith(month) && t.main === r.main && t.description === r.description && t.amount === r.amount)).map((r) => r.id);
-    return JSON.stringify({ rec: data.recurring.map((r) => [r.id, r.name, r.amount, r.day]), remind: data.meta.remind || '', backup: [data.meta.backupRemind, data.meta.backupDays, data.meta.lastBackup, data.meta.backupSince, data.meta.autoBackup, data.meta.autoBackupDir, data.meta.autoBackupError], nudge: data.meta.nudge || '', time: data.meta.nudgeTime || '', today, hasToday: data.tx.some((t) => t.date === today), done });
-  }, [data.recurring, data.tx, data.meta.remind, data.meta.nudge, data.meta.nudgeTime, data.meta.backupRemind, data.meta.backupDays, data.meta.lastBackup, data.meta.backupSince, data.meta.autoBackup, data.meta.autoBackupDir, data.meta.autoBackupError]);
+    return JSON.stringify({ rec: data.recurring.map((r) => [r.id, r.name, r.amount, r.day]), remind: data.meta.remind || '', backup: [data.meta.backupRemind, data.meta.backupDays, data.meta.lastBackup, data.meta.backupSince, data.meta.autoBackup, data.meta.autoBackupDir, data.meta.autoBackupError], nudge: data.meta.nudge || '', time: data.meta.nudgeTime || '', today, hasToday: data.tx.some((t) => t.date === today), done,
+      cards: (data.meta.cardRemind ?? '1') === '1' ? allCardBills(data.meta, data.tx, data.accounts, data.mains, new Date()).map((b) => ({ account: b.account, dueDate: b.dueDate, amount: Math.round(b.due) })) : [] });
+  }, [data.accounts, data.mains, data.meta.cards, data.meta.cardRemind, data.recurring, data.tx, data.meta.remind, data.meta.nudge, data.meta.nudgeTime, data.meta.backupRemind, data.meta.backupDays, data.meta.lastBackup, data.meta.backupSince, data.meta.autoBackup, data.meta.autoBackupDir, data.meta.autoBackupError]);
   useEffect(() => {
     if (!ready) return;
-    const j = JSON.parse(remindSig) as { hasToday: boolean; done: number[] };
-    void syncReminders({ recurring: data.recurring, meta: data.meta, doneIds: j.done, hasEntryToday: j.hasToday, now: new Date() });
+    const j = JSON.parse(remindSig) as { hasToday: boolean; done: number[]; cards: { account: string; dueDate: string; amount: number }[] };
+    void syncReminders({ recurring: data.recurring, meta: data.meta, doneIds: j.done, hasEntryToday: j.hasToday, now: new Date(), cardDues: j.cards });
   }, [ready, remindSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-backup: when the app opens or comes back to the front, write a backup into the chosen folder if one is due.

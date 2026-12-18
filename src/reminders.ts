@@ -17,6 +17,8 @@ export interface PlanInput {
   doneIds: number[]; // recurring items already added this month
   hasEntryToday: boolean;
   now: Date;
+  /** Unpaid credit card bills (see cards.ts); reminded 3 days before and on the due day. */
+  cardDues?: { account: string; dueDate: string; amount: number }[];
 }
 
 const p2 = (n: number) => (n < 10 ? '0' + n : '' + n);
@@ -56,6 +58,21 @@ export function planReminders(i: PlanInput): ReminderPlan[] {
         id: PREFIX + 'due-' + r.id + '-' + ymd(due),
         title: before === 0 ? r.name + ' is due today' : before === 1 ? r.name + ' is due tomorrow' : r.name + ' is due in ' + before + ' days',
         body: '₹' + fmtAmt(r.amount) + ' · tap to open FinTrack',
+        at,
+      });
+    }
+  }
+  // credit card bills still unpaid: 3 days before, and on the day
+  if ((i.meta.cardRemind ?? '1') === '1') for (const b of i.cardDues ?? []) {
+    if (b.amount < 1) continue;
+    const [y, m, d] = b.dueDate.split('-').map(Number);
+    for (const before of [3, 0]) {
+      const at = new Date(y, m - 1, d - before, 9, 0, 0);
+      if (at <= i.now) continue;
+      out.push({
+        id: PREFIX + 'card-' + b.account.replace(/[^A-Za-z0-9]/g, '') + '-' + b.dueDate + '-' + before,
+        title: before === 0 ? b.account + ' bill is due today' : b.account + ' bill is due in ' + before + ' days',
+        body: '₹' + fmtAmt(b.amount) + ' to pay · tap to open FinTrack',
         at,
       });
     }

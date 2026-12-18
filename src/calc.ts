@@ -231,13 +231,15 @@ export interface NetWorth {
   owed: number;
   /** money you have borrowed from people and not yet repaid; subtracted from the total */
   iOwe: number;
+  /** what is still owed on bank loans (see loans.ts); subtracted from the total */
+  loans: number;
   total: number;
 }
-export function netWorth(accts: AccountRow[], inv: InvestmentRow[], owedTotal: number, iOweTotal = 0): NetWorth {
+export function netWorth(accts: AccountRow[], inv: InvestmentRow[], owedTotal: number, iOweTotal = 0, loansTotal = 0): NetWorth {
   const cashBank = sum(accts.filter((a) => a.kind !== 'Credit Card').map((a) => a.balance));
   const cards = sum(accts.filter((a) => a.kind === 'Credit Card').map((a) => a.balance));
   const investments = sum(inv.map((i) => i.valueUsed));
-  return { cashBank, cards, investments, owed: owedTotal, iOwe: iOweTotal, total: cashBank + cards + investments + owedTotal - iOweTotal };
+  return { cashBank, cards, investments, owed: owedTotal, iOwe: iOweTotal, loans: loansTotal, total: cashBank + cards + investments + owedTotal - iOweTotal - loansTotal };
 }
 
 /** Top expense categories for one month (My Amount). */

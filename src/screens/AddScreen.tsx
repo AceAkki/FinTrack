@@ -6,6 +6,8 @@ import { BORROWED, checkTx, PAID_BACK } from '../calc';
 import { useDeleteEntry } from '../undo';
 import { parseWishes } from '../goals';
 import { QuickChips } from '../components/quickchips';
+import { TagPicker } from '../components/tagpicker';
+import { allTags, stripTags, tagsOf, withTags } from '../tags';
 import { catStyle, kindStyle, label } from '../catstyle';
 import { fmtAmt, num, todayYmd, ymd } from '../format';
 import { useNav } from '../nav';
@@ -35,7 +37,9 @@ export default function AddScreen({ id, preset, wishId }: { id?: number; preset?
   const [desc, setDesc] = useState(init.description ?? '');
   const [amount, setAmount] = useState(init.amount != null ? String(init.amount) : '');
   const [payment, setPayment] = useState(init.payment ?? '');
-  const [notes, setNotes] = useState(init.notes ?? '');
+  const [notes, setNotes] = useState(stripTags(init.notes ?? ''));
+  const [tags, setTags] = useState<string[]>(() => tagsOf(init.notes ?? ''));
+  const recentTags = useMemo(() => allTags(s.tx).map((x) => x.tag), [s.tx]);
   const [split, setSplit] = useState(!!init.share);
   const [share, setShare] = useState(init.share ? String(init.share) : '');
   const [splitWith, setSplitWith] = useState(init.splitWith ?? '');
@@ -87,7 +91,7 @@ export default function AddScreen({ id, preset, wishId }: { id?: number; preset?
     const sh = type === 'Transfer' || !split ? 0 : num(share);
     if (sh > a) { notice('Check the split', "Others' share cannot be more than the amount."); return null; }
     return {
-      date, main, sub, description: desc.trim(), amount: a, payment, notes: notes.trim(), share: sh,
+      date, main, sub, description: desc.trim(), amount: a, payment, notes: withTags(notes.trim(), tags), share: sh,
       splitWith: sh || type === 'Transfer' ? splitWith.trim() : '', repaid: type === 'Transfer' || split ? num(repaid) : 0, account, toAccount: type === 'Transfer' ? toAccount : '',
     };
   };
@@ -244,6 +248,7 @@ export default function AddScreen({ id, preset, wishId }: { id?: number; preset?
             {s.payments.map((p) => <Chip key={p} label={p} active={p === payment} onPress={() => setPayment(p === payment ? '' : p)} />)}
           </ScrollView>
           <Field label="Notes" icon="note-text-outline" value={notes} onChangeText={setNotes} multiline placeholder="Optional" />
+          <TagPicker value={tags} onChange={setTags} recent={recentTags} />
         </Card>
 
         {type !== 'Transfer' && (

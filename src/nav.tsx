@@ -8,6 +8,7 @@ export type Route =
   | { name: 'owed'; mode?: 'owed' | 'iowe' }
   | { name: 'statement' }
   | { name: 'goals' }
+  | { name: 'loans' }
   | { name: 'investments' }
   | { name: 'categories' }
   | { name: 'recurring' }

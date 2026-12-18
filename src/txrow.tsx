@@ -5,6 +5,7 @@ import { fmtAmt, MONTHS, parseYmd, todayYmd, ymd } from './format';
 import { useStore } from './store';
 import type { Tx } from './types';
 import { CatBadge, label, Money, Row, Sub, T, useTheme } from './ui';
+import { tagsOf } from './tags';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -52,6 +53,7 @@ export function TxRow({ t, onPress, onLongPress, last, showDate }: { t: Tx; onPr
       sub={
         <View>
           <Sub numberOfLines={1} style={{ marginTop: 2 }}>{meta}</Sub>
+          {t.notes.includes('#') && tagsOf(t.notes).length > 0 && <T size={12} weight="700" color={c.primary} numberOfLines={1} style={{ marginTop: 1 }}>{tagsOf(t.notes).map((g) => '#' + g).join('  ')}</T>}
         </View>
       }
       right={
