@@ -29,3 +29,31 @@ export function allTags(txs: Tx[]): { tag: string; count: number }[] {
   for (const t of txs) if (t.notes.includes('#')) for (const g of tagsOf(t.notes)) m.set(g, (m.get(g) ?? 0) + 1);
   return [...m.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
+
+export interface TagStat { tag: string; count: number; spent: number; income: number; invested: number; first: string; last: string }
+/** Totals per tag: spending (your share), income and investments, and the first and last date used. */
+export function tagStats(txs: Tx[], typeOfTx: (t: Tx) => string): TagStat[] {
+  const m = new Map<string, TagStat>();
+  for (const t of txs) {
+    if (!t.notes.includes('#')) continue;
+    const ty = typeOfTx(t);
+    for (const g of tagsOf(t.notes)) {
+      let r = m.get(g);
+      if (!r) { r = { tag: g, count: 0, spent: 0, income: 0, invested: 0, first: t.date, last: t.date }; m.set(g, r); }
+      r.count++;
+      if (ty === 'Expense') r.spent += t.amount - t.share;
+      else if (ty === 'Income') r.income += t.amount;
+      else if (ty === 'Investment') r.invested += t.amount;
+      if (t.date < r.first) r.first = t.date;
+      if (t.date > r.last) r.last = t.date;
+    }
+  }
+  return [...m.values()];
+}
+/** Tags that start with (first) or contain what was typed, most used first. */
+export function matchTags(all: { tag: string; count: number }[], typed: string, n = 6): string[] {
+  const q = cleanTag(typed);
+  if (!q) return [];
+  const starts = all.filter((x) => x.tag.startsWith(q)), has = all.filter((x) => !x.tag.startsWith(q) && x.tag.includes(q));
+  return [...starts, ...has].slice(0, n).map((x) => x.tag);
+}

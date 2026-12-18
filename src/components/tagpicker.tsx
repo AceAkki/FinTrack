@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { cleanTag } from '../tags';
+import { cleanTag, matchTags } from '../tags';
 import { Icon, NO_OUTLINE, Overline, T, TextInput, useTheme } from '../ui';
 
-/** Optional tags on an entry: chosen ones as chips (tap to remove), a box to type a new one, and recent tags to tap. */
-export function TagPicker({ value, onChange, recent }: { value: string[]; onChange: (t: string[]) => void; recent: string[] }) {
+/** Optional tags on an entry: chosen ones as chips (tap to remove), and a box that suggests matching tags as you type. */
+export function TagPicker({ value, onChange, all }: { value: string[]; onChange: (t: string[]) => void; all: { tag: string; count: number }[] }) {
   const { c } = useTheme();
   const [text, setText] = useState('');
+  // leaving the box keeps what was typed, unless the user is tapping a suggestion (that blurs the box first)
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const add = (raw: string) => {
+    if (blurTimer.current) { clearTimeout(blurTimer.current); blurTimer.current = null; }
     const t = cleanTag(raw);
     if (t && !value.includes(t)) onChange([...value, t]);
     setText('');
@@ -17,7 +20,7 @@ export function TagPicker({ value, onChange, recent }: { value: string[]; onChan
     if (/[\s,]$/.test(v) && v.trim()) { add(v); return; }
     setText(v);
   };
-  const ideas = recent.filter((t) => !value.includes(t)).slice(0, 6);
+  const ideas = text.trim() ? matchTags(all, text, 8).filter((t) => !value.includes(t)).slice(0, 5) : [];
   const pill = (t: string, on: boolean) => (
     <Pressable key={(on ? 'on-' : '') + t} onPress={() => (on ? onChange(value.filter((x) => x !== t)) : add(t))}
       accessibilityRole="button" accessibilityLabel={on ? 'Remove tag ' + t : 'Add tag ' + t}
@@ -33,7 +36,7 @@ export function TagPicker({ value, onChange, recent }: { value: string[]; onChan
         {value.map((t) => pill(t, true))}
         <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 999, borderWidth: 1, borderStyle: 'dashed', borderColor: c.border, paddingHorizontal: 10, marginBottom: 6, minWidth: 120 }}>
           <T size={13} weight="700" color={c.faint}>#</T>
-          <TextInput value={text} onChangeText={typed} onSubmitEditing={() => add(text)} onBlur={() => { if (text.trim()) add(text); }}
+          <TextInput value={text} onChangeText={typed} onSubmitEditing={() => add(text)} onBlur={() => { if (text.trim()) { const v = text; blurTimer.current = setTimeout(() => add(v), 250); } }}
             placeholder={value.length ? 'another' : 'e.g. goa-trip'} placeholderTextColor={c.faint} autoCapitalize="none" autoCorrect={false} returnKeyType="done" blurOnSubmit={false}
             style={[NO_OUTLINE, { color: c.text, fontSize: 13.5, paddingVertical: 6, paddingHorizontal: 4, minWidth: 90 }]} />
         </View>

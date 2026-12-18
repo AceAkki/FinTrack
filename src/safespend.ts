@@ -4,12 +4,17 @@
 import { accountBalances, typeMap } from './calc';
 import { allCardBills } from './cards';
 import type { Account, MainCat, Recurring, Tx } from './types';
+import { heldInGoals, savingsByMonth } from './savings';
 
 export interface Outgo { name: string; amount: number; day: number; kind: 'bill' | 'card' }
 export interface SafeSpend {
   inHand: number;
   outgoes: Outgo[]; // sorted by day
-  committed: number;
+  committed: number; // bills + card dues
+  inGoals: number; // already set aside in savings goals (still in the bank)
+  saveTarget: number | null; // this month's savings target
+  savedSoFar: number;
+  toSave: number; // still to put aside this month
   safe: number; // can be negative: short for this month's bills
   daysLeft: number; // including today
   perDay: number;
@@ -52,6 +57,10 @@ export function safeToSpend(txs: Tx[], accounts: Account[], mains: MainCat[], re
   outgoes.sort((a, b) => a.day - b.day);
 
   const committed = outgoes.reduce((a, o) => a + o.amount, 0);
-  const safe = inHand - committed;
-  return { inHand, outgoes, committed, safe, daysLeft, perDay: safe > 0 ? safe / daysLeft : 0, incomeExpected };
+  const today = month + '-' + p2(now.getDate());
+  const inGoals = heldInGoals(meta, today);
+  const sm = savingsByMonth(txs, mains, meta, y)[m];
+  const toSave = sm.target != null ? Math.max(0, sm.target - sm.saved) : 0;
+  const safe = inHand - inGoals - committed - toSave;
+  return { inHand, outgoes, committed, inGoals, saveTarget: sm.target, savedSoFar: sm.saved, toSave, safe, daysLeft, perDay: safe > 0 ? safe / daysLeft : 0, incomeExpected };
 }

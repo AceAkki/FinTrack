@@ -20,6 +20,7 @@ import OwedScreen from './src/screens/OwedScreen';
 import StatementScreen from './src/screens/StatementScreen';
 import GoalsScreen from './src/screens/GoalsScreen';
 import LoansScreen from './src/screens/LoansScreen';
+import TagsScreen from './src/screens/TagsScreen';
 import SetupScreen from './src/screens/SetupScreen';
 import RecurringScreen from './src/screens/RecurringScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
@@ -133,6 +134,7 @@ function Root() {
       case 'statement': return <StatementScreen />;
       case 'goals': return <GoalsScreen />;
       case 'loans': return <LoansScreen />;
+      case 'tags': return <TagsScreen tag={r.tag} />;
       case 'investments': return <InvestmentsScreen />;
       case 'categories': return <CategoriesScreen />;
       case 'recurring': return <RecurringScreen />;

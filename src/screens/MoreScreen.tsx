@@ -13,6 +13,7 @@ const GROUPS: { title: string; items: { route: Route; title: string; sub: string
       { route: { name: 'investments' }, title: 'Investments', sub: 'Holdings, interest received and returns', icon: 'chart-line', color: '#8A4DF5' },
       { route: { name: 'loans' }, title: 'Loans & EMIs', sub: 'What is left to repay, EMIs left, interest vs principal', icon: 'bank-outline', color: '#1C7ED6' },
       { route: { name: 'goals' }, title: 'Savings goals', sub: 'Targets like a trip, with a progress ring', icon: 'piggy-bank-outline', color: '#E64980' },
+      { route: { name: 'tags' }, title: 'Tags', sub: 'What each trip, event or project cost', icon: 'pound', color: '#7048E8' },
       { route: { name: 'recurring' }, title: 'Recurring entries', sub: 'Salary, rent, SIPs in one tap', icon: 'repeat', color: '#12B886' },
     ],
   },

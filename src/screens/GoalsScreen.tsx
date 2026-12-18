@@ -8,6 +8,7 @@ import { useNav } from '../nav';
 import { PromptModal } from '../prompt';
 import { useStore } from '../store';
 import { success } from '../haptics';
+import { SavingsCard } from '../components/savingscard';
 
 /** "5 months left · about ₹5,500 a month" style line under a goal. */
 export function goalLine(g: Goal, today: string): string {
@@ -139,6 +140,7 @@ export default function GoalsScreen() {
           )}
         </View>
       )}
+      {tab === 'goals' && <SavingsCard />}
       {tab === 'goals' && goals.length === 0 && (
         <Card>
           <View style={{ alignItems: 'center', paddingVertical: 10 }}>

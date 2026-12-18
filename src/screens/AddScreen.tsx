@@ -39,7 +39,7 @@ export default function AddScreen({ id, preset, wishId }: { id?: number; preset?
   const [payment, setPayment] = useState(init.payment ?? '');
   const [notes, setNotes] = useState(stripTags(init.notes ?? ''));
   const [tags, setTags] = useState<string[]>(() => tagsOf(init.notes ?? ''));
-  const recentTags = useMemo(() => allTags(s.tx).map((x) => x.tag), [s.tx]);
+  const tagList = useMemo(() => allTags(s.tx), [s.tx]);
   const [split, setSplit] = useState(!!init.share);
   const [share, setShare] = useState(init.share ? String(init.share) : '');
   const [splitWith, setSplitWith] = useState(init.splitWith ?? '');
@@ -248,7 +248,7 @@ export default function AddScreen({ id, preset, wishId }: { id?: number; preset?
             {s.payments.map((p) => <Chip key={p} label={p} active={p === payment} onPress={() => setPayment(p === payment ? '' : p)} />)}
           </ScrollView>
           <Field label="Notes" icon="note-text-outline" value={notes} onChangeText={setNotes} multiline placeholder="Optional" />
-          <TagPicker value={tags} onChange={setTags} recent={recentTags} />
+          <TagPicker value={tags} onChange={setTags} all={tagList} />
         </Card>
 
         {type !== 'Transfer' && (

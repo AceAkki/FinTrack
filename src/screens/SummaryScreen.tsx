@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { monthlySummary, yearsIn, type Summary } from '../calc';
 import { fmt, MONTHS } from '../format';
 import { useStore } from '../store';
+import { savingsByMonth, type MonthSaving } from '../savings';
 import { catStyle, label } from '../catstyle';
 import { PressableScale, SwapIn, useGrow } from '../components/anim';
 import { useNav } from '../nav';
@@ -64,7 +65,7 @@ function MonthStrip({ month, onMonth, leftOver, active }: { month: number; onMon
 }
 
 /** One month: money in vs out as bars, what was left, and how the balance moved. */
-function MonthDetail({ month, year, sum, onMonth }: { month: number; year: number; sum: Summary; onMonth: (m: number) => void }) {
+function MonthDetail({ month, year, sum, onMonth, sav }: { month: number; year: number; sum: Summary; onMonth: (m: number) => void; sav?: MonthSaving }) {
   const { c } = useTheme();
   const inc = sum.income[month], exp = sum.expense[month], inv = sum.invest[month], left = sum.leftOver[month];
   const scale = Math.max(inc, exp + inv, 1);
@@ -108,6 +109,18 @@ function MonthDetail({ month, year, sum, onMonth }: { month: number; year: numbe
                 </View>
               )}
             </View>
+            {sav && sav.target != null && sav.target > 0 && (() => {
+              const met = sav.saved >= sav.target - 0.5;
+              return (
+                <View style={{ marginTop: 12 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <T size={13.5} weight="600" color={c.sub}>Saved vs target</T>
+                    <T size={13.5} weight="700" num color={met ? c.green : c.text}>{inr(Math.max(0, sav.saved))} of {inr(sav.target)}{met ? '  ✓' : ''}</T>
+                  </View>
+                  <GrowBar frac={Math.min(1, Math.max(0, sav.saved) / sav.target)} color={met ? c.green : c.purple} />
+                </View>
+              );
+            })()}
           </>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
@@ -193,6 +206,7 @@ export default function SummaryScreen() {
   const insets = useSafeAreaInsets();
 
   const [year, setYear] = useState(new Date().getFullYear());
+  const savings = useMemo(() => savingsByMonth(s.tx, s.mains, s.meta, year), [s.tx, s.mains, s.meta, year]);
   const [month, setMonth] = useState(new Date().getMonth());
   const [scope, setScope] = useState<'month' | 'year'>('month');
   const [kind, setKind] = useState<Kind>('Expense');
@@ -285,7 +299,7 @@ export default function SummaryScreen() {
 
         <SectionTitle title="Month by month" />
         <MonthStrip month={month} onMonth={setMonth} leftOver={sum.leftOver} active={sum.income.map((v, i) => !near0(v) || !near0(sum.expense[i]) || !near0(sum.invest[i]))} />
-        <MonthDetail month={month} year={year} sum={sum} onMonth={setMonth} />
+        <MonthDetail month={month} year={year} sum={sum} onMonth={setMonth} sav={savings[month]} />
 
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, marginBottom: 10 }}>
           <T size={18} weight="800" style={{ flex: 1 }}>By category</T>

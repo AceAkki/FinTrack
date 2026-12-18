@@ -9,6 +9,7 @@ export type Route =
   | { name: 'statement' }
   | { name: 'goals' }
   | { name: 'loans' }
+  | { name: 'tags'; tag?: string }
   | { name: 'investments' }
   | { name: 'categories' }
   | { name: 'recurring' }

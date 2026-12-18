@@ -16,7 +16,7 @@ export function SafeSpendCard() {
   const now = new Date();
   const day = now.toDateString();
   const r = useMemo(() => safeToSpend(s.tx, s.accounts, s.mains, s.recurring, s.meta, new Date()), [s.tx, s.accounts, s.mains, s.recurring, s.meta, day]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (r.inHand <= 0 && r.committed <= 0) return null;
+  if (r.inHand <= 0 && r.committed <= 0 && !r.toSave) return null;
   const short = r.safe < 0;
   const tint = short ? c.red : r.perDay < 200 ? c.amber : c.green;
   const mon = MONTHS[now.getMonth()];
@@ -41,9 +41,11 @@ export function SafeSpendCard() {
               <Line key={o.name + i} label={o.name + ' · ' + o.day + ' ' + mon} value={'−' + rs(o.amount)} color={c.red} />
             ))}
             {r.outgoes.length === 0 && <Sub style={{ paddingVertical: 4 }}>No bills left this month.</Sub>}
+            {r.inGoals > 0.5 && <Line label="Set aside in savings goals" value={'−' + rs(r.inGoals)} color={c.purple} />}
+            {r.saveTarget != null && <Line label={'Still to save · ' + rs(r.savedSoFar) + ' of ' + rs(r.saveTarget) + ' done'} value={r.toSave > 0.5 ? '−' + rs(r.toSave) : 'Done'} color={r.toSave > 0.5 ? c.purple : c.green} />}
             <Line label={short ? 'Short by' : 'Safe to spend'} value={(short ? '−' : '') + rs(r.safe)} bold color={short ? c.red : c.green} />
             <Sub style={{ marginTop: 6 }}>
-              Bills are your recurring entries not yet added this month, and unpaid card bills due this month.
+              Bills are your recurring entries not yet added this month, and unpaid card bills due this month. {r.saveTarget == null ? 'Set a monthly savings target under Goals to keep savings apart too.' : 'Savings count Investment entries and money added to goals this month.'}
               {r.incomeExpected > 0 ? ' Expected income of ' + rs(r.incomeExpected) + ' is not counted until it arrives.' : ''}
             </Sub>
           </View>
