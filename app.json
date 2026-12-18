@@ -19,9 +19,7 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.aceakki.fintrack",
       "versionCode": 1,
-      "permissions": [
-        "android.permission.SCHEDULE_EXACT_ALARM"
-      ]
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -50,7 +48,17 @@
           }
         }
       ],
-      "expo-quick-actions"
+      [
+        "expo-quick-actions",
+        {
+          "androidIcons": {
+            "help_icon": {
+              "foregroundImage": "./assets/android-icon-foreground.png",
+              "backgroundColor": "#E6F4FE"
+            }
+          }
+        }
+      ]
     ]
   }
 }
