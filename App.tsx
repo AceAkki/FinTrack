@@ -40,7 +40,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 const hideSplash = () => { SplashScreen.hideAsync().catch(() => {}); };
 
 /** How long the app may stay in the background before it asks to be unlocked again. */
-const LOCK_AFTER_MS = 30_000;
+const LOCK_AFTER_MS = 90_000;
 
 // Stats covers both Summary and Budget (a switch at the top of each); the centre slot is the Add button.
 const TABS: { key: Tab; label: string; icon: string; iconOff: string; also?: Tab }[] = [
@@ -104,8 +104,7 @@ function Root() {
     return () => sub.remove();
   }, [stack.length, tab, pop]);
 
-  // Lock again only after a real absence: the file picker, share sheet and fingerprint dialog
-  // also send the app to the background for a moment, and those must not lock it.
+  // Lock again only after a real absence: the file picker, share sheet and fingerprint dialog also send the app to the background for a moment, and those must not lock it.
   useEffect(() => {
     let leftAt = 0;
     const sub = AppState.addEventListener('change', (st) => {
