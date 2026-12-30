@@ -6,15 +6,14 @@ import { todayYmd } from '../format';
 import { useStore } from '../store';
 import { Badge, Btn, Card, FadeIn, notice, Sub, T, useTheme } from '../ui';
 
-/** Home banner shown when a backup is due (backup reminder on, no working auto-backup, not snoozed today). */
+/** Home banner shown when a backup is due (backup reminder on, not snoozed today). */
 export function BackupBanner() {
   const s = useStore();
   const { c } = useTheme();
   const [busy, setBusy] = useState(false);
   const today = todayYmd();
-  const autoOk = s.meta.autoBackup === '1' && !!s.meta.autoBackupDir && !s.meta.autoBackupError;
   const st = backupStatus(s.meta, today);
-  if (s.meta.backupRemind !== '1' || autoOk || !st.due || s.meta.backupSnooze === today) return null;
+  if (s.meta.backupRemind !== '1' || !st.due || s.meta.backupSnooze === today) return null;
   const now = async () => {
     setBusy(true);
     try {

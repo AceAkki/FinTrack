@@ -78,9 +78,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const remindSig = useMemo(() => {
     const today = todayYmd(), month = today.slice(0, 7);
     const done = data.recurring.filter((r) => data.tx.some((t) => t.date.startsWith(month) && t.main === r.main && t.description === r.description && t.amount === r.amount)).map((r) => r.id);
-    return JSON.stringify({ rec: data.recurring.map((r) => [r.id, r.name, r.amount, r.day]), remind: data.meta.remind || '', backup: [data.meta.backupRemind, data.meta.backupDays, data.meta.lastBackup, data.meta.backupSince, data.meta.autoBackup, data.meta.autoBackupDir, data.meta.autoBackupError], nudge: data.meta.nudge || '', time: data.meta.nudgeTime || '', today, hasToday: data.tx.some((t) => t.date === today), done,
+    return JSON.stringify({ rec: data.recurring.map((r) => [r.id, r.name, r.amount, r.day]), remind: data.meta.remind || '', backup: [data.meta.backupRemind, data.meta.backupDays, data.meta.lastBackup, data.meta.backupSince], nudge: [data.meta.nudge, data.meta.nudgeTime, data.meta.nudgeTimes, data.meta.nudgeDays, data.meta.nudgeAlways], today, hasToday: data.tx.some((t) => t.date === today), done,
       cards: (data.meta.cardRemind ?? '1') === '1' ? allCardBills(data.meta, data.tx, data.accounts, data.mains, new Date()).map((b) => ({ account: b.account, dueDate: b.dueDate, amount: Math.round(b.due) })) : [] });
-  }, [data.accounts, data.mains, data.meta.cards, data.meta.cardRemind, data.recurring, data.tx, data.meta.remind, data.meta.nudge, data.meta.nudgeTime, data.meta.backupRemind, data.meta.backupDays, data.meta.lastBackup, data.meta.backupSince, data.meta.autoBackup, data.meta.autoBackupDir, data.meta.autoBackupError]);
+  }, [data.accounts, data.mains, data.meta.cards, data.meta.cardRemind, data.recurring, data.tx, data.meta.remind, data.meta.nudge, data.meta.nudgeTime, data.meta.nudgeTimes, data.meta.nudgeDays, data.meta.nudgeAlways, data.meta.backupRemind, data.meta.backupDays, data.meta.lastBackup, data.meta.backupSince]);
   useEffect(() => {
     if (!ready) return;
     const j = JSON.parse(remindSig) as { hasToday: boolean; done: number[]; cards: { account: string; dueDate: string; amount: number }[] };
@@ -93,11 +93,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const d = ref.current;
     if (autoBusy.current || d.meta.autoBackup !== '1' || !d.meta.autoBackupDir) return false;
     const today = todayYmd();
-    if (!force && !backupStatus(d.meta, today).due) return false;
+    if (!force && !backupStatus(d.meta, today, 'auto').due) return false;
     autoBusy.current = true;
     try {
       await writeAutoBackup(d.meta.autoBackupDir, backupJson(d), today);
-      await db.setMeta('lastBackup', today);
+      await db.setMeta('lastAutoBackup', today);
       await db.setMeta('autoBackupError', '');
       await reload();
       return true;

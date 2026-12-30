@@ -47,15 +47,19 @@ export function backupJson(d: { tx: unknown; mains: unknown; accounts: unknown; 
 }
 
 export const BACKUP_DEFAULT_DAYS = 7;
-export const backupDays = (meta: Record<string, string>): number => {
-  const n = Math.round(Number(meta.backupDays));
-  return n >= 1 && n <= 30 ? n : BACKUP_DEFAULT_DAYS;
-};
+const validDays = (v: string | undefined) => { const n = Math.round(Number(v)); return n >= 1 && n <= 30 ? n : 0; };
+/** Days between "time to back up" reminders. */
+export const backupDays = (meta: Record<string, string>): number => validDays(meta.backupDays) || BACKUP_DEFAULT_DAYS;
+/** Days between auto-backups. Before this had its own setting it shared the reminder's, so that is the fallback. */
+export const autoBackupDays = (meta: Record<string, string>): number => validDays(meta.autoBackupDays) || backupDays(meta);
 const dayNo = (ymd: string) => { const [y, m, d] = ymd.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
-/** Is a backup due? Counted from the last backup, or from the day the reminder / auto-backup was turned on. */
-export function backupStatus(meta: Record<string, string>, today: string): { due: boolean; since: string; daysSince: number; dueOn: string } {
-  const since = meta.lastBackup || meta.backupSince || today;
-  const days = backupDays(meta);
+/**
+ * Is a backup due? The two run on their own clocks: 'remind' counts from the last copy the user saved or shared,
+ * 'auto' from the last file auto-backup wrote. Either starts on the day it was turned on.
+ */
+export function backupStatus(meta: Record<string, string>, today: string, kind: 'remind' | 'auto' = 'remind'): { due: boolean; since: string; daysSince: number; dueOn: string } {
+  const since = (kind === 'auto' && meta.lastAutoBackup) || meta.lastBackup || meta.backupSince || today;
+  const days = kind === 'auto' ? autoBackupDays(meta) : backupDays(meta);
   const daysSince = Math.max(0, dayNo(today) - dayNo(since));
   const dd = new Date((dayNo(since) + days) * 86400000);
   const dueOn = dd.getUTCFullYear() + '-' + String(dd.getUTCMonth() + 1).padStart(2, '0') + '-' + String(dd.getUTCDate()).padStart(2, '0');

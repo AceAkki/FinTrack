@@ -11,7 +11,6 @@ import { useStore } from '../store';
 import { TxRow } from '../txrow';
 import { QuickChips, useAddFromRecurring } from '../components/quickchips';
 import { BackupBanner } from '../components/backupbanner';
-import { RemindBanner } from '../components/remindcheck';
 import { SafeSpendCard } from '../components/safespendcard';
 import { GoalsStrip } from '../components/goalscard';
 import {
@@ -103,7 +102,6 @@ export default function HomeScreen() {
         </ScrollView>
 
         {year === now.getFullYear() && month === now.getMonth() && <SafeSpendCard />}
-        <RemindBanner />
         <BackupBanner />
         <GoalsStrip />
         <QuickChips where="home" onPick={(r) => { void addFromRecurring(r); }} style={{ paddingHorizontal: 20, paddingTop: 4 }} />

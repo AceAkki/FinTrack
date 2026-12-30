@@ -8,9 +8,10 @@ import { Badge, Btn, Card, Chip, confirm, DateField, Gradient, Row, Screen, Seg,
 import { chipsSetting, type ChipsWhere } from '../components/quickchips';
 import { ensureReminderPermission } from '../reminders';
 import { NumberWheel } from '../components/numberwheel';
-import { backupDays } from '../backup';
+import { autoBackupDays, backupDays, backupStatus } from '../backup';
 import { folderName, pickBackupFolder } from '../autobackup';
-import { todayYmd } from '../format';
+import { prettyDate, todayYmd } from '../format';
+import { NudgeSettings } from '../components/nudgesettings';
 import { RemindCheck } from '../components/remindcheck';
 
 export default function SettingsScreen() {
@@ -27,13 +28,8 @@ export default function SettingsScreen() {
     const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Confirm to turn on app lock' });
     if (r.success) await s.setMeta('lock', '1');
   };
-  const toggleNudge = async (on: boolean) => {
-    await s.setMeta('nudge', on ? '1' : '0');
-    if (on && !(await ensureReminderPermission())) notice('Notifications are off', 'Allow notifications for FinTrack in your phone settings, then the nudge will work.');
-  };
   const startBackupClock = async () => {
     if (!s.meta.backupSince && !s.meta.lastBackup) await s.setMeta('backupSince', todayYmd());
-    if (!s.meta.backupDays) await s.setMeta('backupDays', '7');
   };
   const toggleBackupRemind = async (on: boolean) => {
     await s.setMeta('backupRemind', on ? '1' : '0');
@@ -50,7 +46,7 @@ export default function SettingsScreen() {
   };
   const firstAutoBackup = async () => {
     const ok = await s.autoBackup(true);
-    notice(ok ? 'Backup saved' : 'Could not save the backup', ok ? 'A backup file is now in your chosen folder. A new one is saved when the number of days below has passed.' : 'FinTrack could not write to that folder. Choose the folder again.');
+    notice(ok ? 'Backup saved' : 'Could not save the backup', ok ? 'A backup file is now in your chosen folder. A new one is saved when the number of days you set has passed.' : 'FinTrack could not write to that folder. Choose the folder again.');
   };
   const toggleAuto = async (on: boolean) => {
     if (!on) { await s.setMeta('autoBackup', '0'); return; }
@@ -60,6 +56,7 @@ export default function SettingsScreen() {
     await firstAutoBackup();
   };
   const changeFolder = async () => { if (await chooseFolderAndBackup()) await firstAutoBackup(); };
+  const due = (kind: 'remind' | 'auto') => { const st = backupStatus(s.meta, todayYmd(), kind); return st.due ? 'due now' : prettyDate(st.dueOn); };
   const savePayments = (list: string[]) => s.setMeta('payments', JSON.stringify(list));
 
   return (
@@ -108,40 +105,39 @@ export default function SettingsScreen() {
         <Sub style={{ marginTop: 8 }}>On Home a tap adds the entry for today. On the Add screen a tap fills the form and you press Save.</Sub>
       </Card>
 
-      <Card pad={6} style={{ paddingHorizontal: 14 }}>
-        <Row last={s.meta.nudge !== '1'} left={<Badge icon="bell-badge-outline" color="#E8590C" size={38} />} title="Daily nudge" sub="“Log today's spending?” if you have not added an entry"
-          right={<Toggle value={s.meta.nudge === '1'} onValueChange={toggleNudge} />} />
-        {s.meta.nudge === '1' && (
-          <View style={{ paddingBottom: 12 }}>
-            <Sub style={{ marginBottom: 6 }}>Remind me at</Sub>
-            <Seg small options={['18:00', '19:00', '20:00', '21:00', '22:00'] as const}
-              labels={{ '18:00': '6 PM', '19:00': '7 PM', '20:00': '8 PM', '21:00': '9 PM', '22:00': '10 PM' }}
-              value={(['18:00', '19:00', '20:00', '21:00', '22:00'] as const).find((t) => t === s.meta.nudgeTime) ?? '21:00'}
-              onChange={(v) => s.setMeta('nudgeTime', v)} />
-          </View>
-        )}
+      <NudgeSettings>
         {(s.meta.cards || '{}') !== '{}' && (
-          <Row left={<Badge icon="credit-card-clock-outline" color="#7048E8" size={38} />} title="Credit card bills" sub="3 days before and on the due day, until paid"
+          <Row left={<Badge icon="credit-card-clock-outline" color="#7048E8" size={38} />} title="Credit card bills" sub="3 days before and on the due day"
             right={<Toggle value={(s.meta.cardRemind ?? '1') === '1'} onValueChange={async (on) => { await s.setMeta('cardRemind', on ? '1' : '0'); if (on) await ensureReminderPermission(); }} />} />
         )}
         <Sub style={{ paddingBottom: 12 }}>Bill reminders are set on each entry under More → Recurring. Card bill dates are set on each card under More → Accounts.</Sub>
-      </Card>
+      </NudgeSettings>
       <RemindCheck />
 
       <Card pad={6} style={{ paddingHorizontal: 14 }}>
-        <Row left={<Badge icon="cloud-upload-outline" color="#1C7ED6" size={38} />} title="Backup reminder" sub={s.meta.backupRemind === '1' ? 'Every ' + backupDays(s.meta) + ' days' : 'Remind me to save a backup'}
+        <Row last={s.meta.backupRemind === '1'} left={<Badge icon="cloud-upload-outline" color="#1C7ED6" size={38} />} title="Backup reminder" sub="To save a copy off this phone"
           right={<Toggle value={s.meta.backupRemind === '1'} onValueChange={toggleBackupRemind} />} />
-        <Row last={s.meta.backupRemind !== '1' && s.meta.autoBackup !== '1'} left={<Badge icon="folder-sync-outline" color="#0CA678" size={38} />} title="Auto-backup"
+        {s.meta.backupRemind === '1' && (
+          <View style={{ paddingBottom: 12 }}>
+            <Sub style={{ textAlign: 'center' }}>Remind me every</Sub>
+            <NumberWheel value={backupDays(s.meta)} label={'Backup reminder every ' + backupDays(s.meta) + ' days'} onChange={(n) => { void s.setMeta('backupDays', String(n)); }} />
+            <Sub style={{ textAlign: 'center', marginTop: 4 }}>{(s.meta.lastBackup ? 'Last copy saved ' + prettyDate(s.meta.lastBackup) : 'No copy saved yet') + ' · next reminder ' + due('remind')}</Sub>
+          </View>
+        )}
+      </Card>
+
+      <Card pad={6} style={{ paddingHorizontal: 14 }}>
+        <Row last left={<Badge icon="folder-sync-outline" color="#0CA678" size={38} />} title="Auto-backup"
           sub={s.meta.autoBackup === '1' && s.meta.autoBackupDir ? 'Saves into ' + folderName(s.meta.autoBackupDir) : 'Saves a file into a folder you choose'}
           right={<Toggle value={s.meta.autoBackup === '1'} onValueChange={toggleAuto} />} />
-        {(s.meta.backupRemind === '1' || s.meta.autoBackup === '1') && (
+        {s.meta.autoBackup === '1' && (
           <View style={{ paddingBottom: 12 }}>
-            <Sub style={{ textAlign: 'center', marginTop: 4 }}>How often (used for both)</Sub>
-            <NumberWheel value={backupDays(s.meta)} onChange={(n) => s.setMeta('backupDays', String(n))} />
-            <Sub style={{ textAlign: 'center', marginTop: 4 }}>{s.meta.lastBackup ? 'Last backup: ' + s.meta.lastBackup : 'No backup saved yet'}</Sub>
-            {s.meta.autoBackup === '1' && !!s.meta.autoBackupError && <T size={13} weight="600" color={c.red} style={{ textAlign: 'center', marginTop: 6 }}>Auto-backup failed: {s.meta.autoBackupError}</T>}
-            {s.meta.autoBackup === '1' && <Btn small kind="ghost" icon="folder-outline" title="Change folder" onPress={changeFolder} style={{ marginTop: 10, alignSelf: 'center' }} />}
-            <Sub style={{ textAlign: 'center', marginTop: 8 }}>Auto-backup runs when you open the app. It keeps the 5 newest files.</Sub>
+            <Sub style={{ textAlign: 'center' }}>Save a file every</Sub>
+            <NumberWheel value={autoBackupDays(s.meta)} label={'Auto-backup every ' + autoBackupDays(s.meta) + ' days'} onChange={(n) => { void s.setMeta('autoBackupDays', String(n)); }} />
+            <Sub style={{ textAlign: 'center', marginTop: 4 }}>{(s.meta.lastAutoBackup ? 'Last file ' + prettyDate(s.meta.lastAutoBackup) : 'No file saved yet') + ' · next ' + due('auto')}</Sub>
+            {!!s.meta.autoBackupError && <T size={13} weight="600" color={c.red} style={{ textAlign: 'center', marginTop: 6 }}>Auto-backup failed: {s.meta.autoBackupError}</T>}
+            <Btn small kind="ghost" icon="folder-outline" title="Change folder" onPress={changeFolder} style={{ marginTop: 10, alignSelf: 'center' }} />
+            <Sub style={{ textAlign: 'center', marginTop: 8 }}>Runs when you open the app. Keeps the 5 newest files.</Sub>
           </View>
         )}
       </Card>

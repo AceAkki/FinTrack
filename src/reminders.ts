@@ -37,11 +37,18 @@ export function parseRemind(meta: Record<string, string>): Record<string, number
     return out;
   } catch { return {}; }
 }
-export const nudgeTime = (meta: Record<string, string>): { h: number; m: number } => {
-  const mm = /^(\d{1,2}):(\d{2})$/.exec(meta.nudgeTime || '21:00');
-  const h = mm ? Math.min(23, +mm[1]) : 21, m = mm ? Math.min(59, +mm[2]) : 0;
-  return { h, m };
-};
+export const MAX_NUDGES = 4;
+/** Daily log reminder times, "HH:MM", earliest first. `nudgeTime` is the single time older versions saved. */
+export function nudgeTimes(meta: Record<string, string>): string[] {
+  const ok = (meta.nudgeTimes || meta.nudgeTime || '').split(',').filter((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t));
+  const list = [...new Set(ok)].sort().slice(0, MAX_NUDGES);
+  return list.length ? list : ['21:00'];
+}
+/** Weekdays to remind on, 0 = Sunday. Every day unless some were turned off. */
+export function nudgeDays(meta: Record<string, string>): number[] {
+  const d = [...new Set((meta.nudgeDays || '').split('').map(Number).filter((n) => n >= 0 && n <= 6))].sort();
+  return d.length ? d : [0, 1, 2, 3, 4, 5, 6];
+}
 
 /** Which reminders should exist right now. Pure, so it can be tested. */
 export function planReminders(i: PlanInput): ReminderPlan[] {
@@ -81,9 +88,8 @@ export function planReminders(i: PlanInput): ReminderPlan[] {
       });
     }
   }
-  // backup reminder: only when no working auto-backup already covers it
-  const autoOk = i.meta.autoBackup === '1' && !!i.meta.autoBackupDir && !i.meta.autoBackupError;
-  if (i.meta.backupRemind === '1' && !autoOk) {
+  // backup reminder: on its own schedule, whether or not auto-backup is on (that file stays on this phone)
+  if (i.meta.backupRemind === '1') {
     const st = backupStatus(i.meta, ymd(i.now));
     const [dy, dm, dd] = st.dueOn.split('-').map(Number);
     const today0 = new Date(i.now.getFullYear(), i.now.getMonth(), i.now.getDate());
@@ -94,16 +100,17 @@ export function planReminders(i: PlanInput): ReminderPlan[] {
       if (day <= i.now) continue;
       const since = st.since.split('-').map(Number);
       const n = Math.round((Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) - Date.UTC(since[0], since[1] - 1, since[2])) / 86400000);
-      out.push({ id: PREFIX + 'backup-' + ymd(day), title: 'Time to back up', body: 'It has been ' + n + ' days since your last backup. Tap to open FinTrack.', at: day });
+      out.push({ id: PREFIX + 'backup-' + ymd(day), title: 'Time to back up', body: 'It has been ' + n + ' days since you last saved a copy. Tap to open FinTrack.', at: day });
     }
   }
   if (i.meta.nudge === '1') {
-    const { h, m } = nudgeTime(i.meta);
-    for (let d = 0; d < 14; d++) {
+    const days = nudgeDays(i.meta), always = i.meta.nudgeAlways === '1';
+    for (let d = 0; d < 14; d++) for (const t of nudgeTimes(i.meta)) {
+      const [h, m] = t.split(':').map(Number);
       const at = new Date(i.now.getFullYear(), i.now.getMonth(), i.now.getDate() + d, h, m, 0);
-      if (at <= i.now) continue;
-      if (d === 0 && i.hasEntryToday) continue;
-      out.push({ id: PREFIX + 'nudge-' + ymd(at), title: "Log today's spending?", body: 'Reply with the amount and what it was, e.g. 250 lunch.', at, category: NUDGE_CATEGORY });
+      if (at <= i.now || !days.includes(at.getDay())) continue;
+      if (d === 0 && i.hasEntryToday && !always) continue;
+      out.push({ id: PREFIX + 'nudge-' + ymd(at) + '-' + t.replace(':', ''), title: "Log today's spending?", body: 'Reply with the amount and what it was, e.g. 250 lunch.', at, category: NUDGE_CATEGORY });
     }
   }
   return out;
