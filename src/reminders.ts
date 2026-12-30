@@ -1,14 +1,13 @@
-import { Platform } from 'react-native';
 import { fmtAmt } from './format';
 import type { Recurring } from './types';
 import { backupStatus } from './backup';
+import { CHANNELS, SOUND, ensureChannel, showWhileOpen } from './notify';
 
 /* Local reminders: "Rent due tomorrow" for recurring entries, and a daily "Log today's spending?" nudge.
    They are scheduled ahead with the phone's own alarm clock, so they appear even if the app is closed; the
    app re-plans them whenever the relevant data changes and each time it opens. */
 
 const PREFIX = 'ft-';
-const CHANNEL = 'reminders';
 
 export interface ReminderPlan { id: string; title: string; body: string; at: Date; category?: string }
 
@@ -120,7 +119,7 @@ export function planReminders(i: PlanInput): ReminderPlan[] {
 export async function ensureReminderPermission(): Promise<boolean> {
   try {
     const N = await import('expo-notifications');
-    if (Platform.OS === 'android') await N.setNotificationChannelAsync(CHANNEL, { name: 'Reminders', importance: N.AndroidImportance.DEFAULT });
+    await ensureChannel(N, 'reminders');
     const perm = await N.getPermissionsAsync();
     if (perm.granted) return true;
     if (!perm.canAskAgain) return false;
@@ -132,13 +131,14 @@ export async function ensureReminderPermission(): Promise<boolean> {
 export async function syncReminders(i: PlanInput): Promise<void> {
   try {
     const N = await import('expo-notifications');
+    showWhileOpen(N);
     const plan = planReminders(i);
     const old = await N.getAllScheduledNotificationsAsync();
     for (const n of old) if (n.identifier.startsWith(PREFIX)) await N.cancelScheduledNotificationAsync(n.identifier);
     if (!plan.length) return;
     const perm = await N.getPermissionsAsync();
     if (!perm.granted) return;
-    if (Platform.OS === 'android') await N.setNotificationChannelAsync(CHANNEL, { name: 'Reminders', importance: N.AndroidImportance.DEFAULT });
+    await ensureChannel(N, 'reminders');
     if (plan.some((p) => p.category === NUDGE_CATEGORY)) {
       await N.setNotificationCategoryAsync(NUDGE_CATEGORY, [
         { identifier: QUICK_ADD_ACTION, buttonTitle: 'Add expense', textInput: { submitButtonTitle: 'Add', placeholder: '250 lunch · +5000 for income' }, options: { opensAppToForeground: true } },
@@ -147,8 +147,8 @@ export async function syncReminders(i: PlanInput): Promise<void> {
     for (const p of plan) {
       await N.scheduleNotificationAsync({
         identifier: p.id,
-        content: { title: p.title, body: p.body, ...(p.category ? { categoryIdentifier: p.category } : {}) },
-        trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: p.at, channelId: CHANNEL },
+        content: { title: p.title, body: p.body, sound: SOUND, ...(p.category ? { categoryIdentifier: p.category } : {}) },
+        trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: p.at, channelId: CHANNELS.reminders.id },
       });
     }
   } catch { /* notifications unavailable: ignore */ }

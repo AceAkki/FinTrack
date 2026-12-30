@@ -27,7 +27,12 @@
     "plugins": [
       "expo-sqlite",
       "expo-document-picker",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "sounds": ["./assets/cash_register.wav"]
+        }
+      ],
       [
         "expo-local-authentication",
         {

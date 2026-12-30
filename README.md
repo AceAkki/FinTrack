@@ -78,6 +78,9 @@ when you export or back it up. Amounts are in rupees (₹).
 The daily log reminder can stay quiet on days you have already added something. Turn off *Skip if I've already logged*
 to get it every time.
 
+Every notification plays `assets/cash_register.wav`. To use another sound, change the file in `app.json`, and `SOUND` and
+the channel ids in `src/notify.ts`, then build again. Use only small letters, numbers and `_` in the file name.
+
 **Reply to add an entry.** Type into the reminder without opening the app:
 
 | You type | It adds |
